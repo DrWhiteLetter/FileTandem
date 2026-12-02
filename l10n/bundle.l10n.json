@@ -685,5 +685,19 @@
   "{0} retryable transfers": "{0} retryable transfers",
   "History": "History",
   "Hide successful entries": "Hide successful entries",
-  "Drag to resize panes. Double-click to reset.": "Drag to resize panes. Double-click to reset."
+  "Drag to resize panes. Double-click to reset.": "Drag to resize panes. Double-click to reset.",
+  "Checking selected entries …": "Checking selected entries …",
+  "Moving to Trash …": "Moving to Trash …",
+  "Creating .bak backups …": "Creating .bak backups …",
+  "Deleting permanently …": "Deleting permanently …",
+  "Moved to Trash.": "Moved to Trash.",
+  "Backup creation finished.": "Backup creation finished.",
+  "Deletion finished.": "Deletion finished.",
+  "Waiting for active file operations …": "Waiting for active file operations …",
+  "{0} / {1} entries processed": "{0} / {1} entries processed",
+  "Operation stopped after {0} of {1} entries.": "Operation stopped after {0} of {1} entries.",
+  "Preparing transfer …": "Preparing transfer …",
+  "Added to queue · {0} entries": "Added to queue · {0} entries",
+  "Partially added · {0} entries. Check the queue.": "Partially added · {0} entries. Check the queue.",
+  "Transfer preparation failed.": "Transfer preparation failed."
 }

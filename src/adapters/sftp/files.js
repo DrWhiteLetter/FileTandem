@@ -7,7 +7,7 @@ const entry=(path,attrs,target='') => ({id:path,path,name:posix.basename(path),k
 export class RemoteFiles {
   #pending=new Set(); #closed=false; #ended=false;
   constructor(channel,session) {
-    this.channel=channel;this.session=session;this.capabilities={browse:true,mkdir:true,rename:true,delete:true,chmod:true,symlinks:true};
+    this.channel=channel;this.session=session;this.capabilities={browse:true,mkdir:true,rename:true,delete:true,chmod:true,symlinks:true,pipelinedDelete:true};
     const close=() => {this.#closed=true;for (const reject of this.#pending) reject(Object.assign(new Error('SFTP-Verbindung geschlossen.'),{code:'NOT_CONNECTED'}));this.#pending.clear();};
     channel.on('error',close);channel.once('close',close);session.closed.then(close);
   }

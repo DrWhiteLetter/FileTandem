@@ -685,5 +685,19 @@
   "{0} retryable transfers": "{0} erneut versuchen",
   "History": "Verlauf",
   "Hide successful entries": "Erfolgreiche Einträge ausblenden",
-  "Drag to resize panes. Double-click to reset.": "Zum Ändern der Bereichsbreite ziehen. Doppelklick zum Zurücksetzen."
+  "Drag to resize panes. Double-click to reset.": "Zum Ändern der Bereichsbreite ziehen. Doppelklick zum Zurücksetzen.",
+  "Checking selected entries …": "Ausgewählte Einträge werden geprüft …",
+  "Moving to Trash …": "Einträge werden in den Papierkorb verschoben …",
+  "Creating .bak backups …": ".bak-Sicherungen werden erstellt …",
+  "Deleting permanently …": "Einträge werden endgültig gelöscht …",
+  "Moved to Trash.": "Einträge wurden in den Papierkorb verschoben.",
+  "Backup creation finished.": "Sicherungen wurden erstellt.",
+  "Deletion finished.": "Löschen abgeschlossen.",
+  "Waiting for active file operations …": "Warte auf laufende Dateioperationen …",
+  "{0} / {1} entries processed": "{0} / {1} Einträge bearbeitet",
+  "Operation stopped after {0} of {1} entries.": "Vorgang nach {0} von {1} Einträgen gestoppt.",
+  "Preparing transfer …": "Transfer wird vorbereitet …",
+  "Added to queue · {0} entries": "Zur Warteschlange hinzugefügt · {0} Einträge",
+  "Partially added · {0} entries. Check the queue.": "Teilweise hinzugefügt · {0} Einträge. Warteschlange prüfen.",
+  "Transfer preparation failed.": "Transfer konnte nicht vorbereitet werden."
 }

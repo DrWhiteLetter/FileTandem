@@ -138,6 +138,13 @@ td:first-child { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; }
 .watch-paths > span:not(.codicon) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .watch-note { grid-column: 1 / -1; margin: 0; color: var(--vscode-descriptionForeground); }
 .watch-error { display: flex; align-items: flex-start; gap: 8px; margin: 0 16px 8px; padding: 10px 12px; overflow-wrap: anywhere; }
+.transfer-submissions { flex-shrink: 0; margin: 0 16px 8px; }
+.transfer-submissions:empty { margin-block: 0; }
+.transfer-submission { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 8px; border-inline-start: 2px solid var(--vscode-focusBorder); background: var(--vscode-sideBar-background, var(--vscode-editor-background)); }
+.transfer-submission strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.transfer-submission span:last-child { color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+.submission-failed .codicon { color: var(--vscode-errorForeground); }
+.submission-partial .codicon { color: var(--vscode-editorWarning-foreground); }
 .queue { display: flex; flex-direction: column; max-height: 26vh; min-height: 32px; margin: 0 16px 8px; flex-shrink: 0; border: 1px solid var(--vscode-panel-border); }
 .queue-toggle { width: 100%; flex-shrink: 0; justify-content: flex-start; gap: 8px; padding: 6px 8px; text-align: left; background: var(--vscode-sideBar-background, var(--vscode-editor-background)); color: var(--vscode-foreground); border: 1px solid var(--vscode-contrastBorder, transparent); }
 .count-badge { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); border-radius: 10px; min-width: 20px; padding: 0 5px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -185,7 +192,9 @@ body.vscode-high-contrast .selected, body.vscode-high-contrast-light .selected {
   .demo-note { margin-left: 0; }
 }
 @media (max-width: 420px) {
-  .split-view, .queue { margin-inline: 8px; }
+  .split-view, .queue, .transfer-submissions { margin-inline: 8px; }
+  .transfer-submission { grid-template-columns: auto minmax(0, 1fr); gap: 3px 8px; }
+  .transfer-submission span:last-child { grid-column: 2; }
   .toolbar, .appbar { padding-inline: 8px; }
   .auto-upload-status, .watch-error { margin-inline: 8px; }
   .pathbar { flex-wrap: wrap; }

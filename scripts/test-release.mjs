@@ -6,7 +6,7 @@ import { platform,arch,release } from 'node:os';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 
 // Fixtures must be started explicitly. Never connect to a real server.
-const reportDirectory=resolve('out/m6');await mkdir(reportDirectory,{recursive:true});
+const reportDirectory=resolve(process.env.FILETANDEM_RELEASE_REPORT_DIRECTORY ?? 'out/m6');await mkdir(reportDirectory,{recursive:true});
 const manifestVersion=JSON.parse(await readFile('package.json','utf8')).version;
 const report={started:new Date().toISOString(),version:manifestVersion,platform:platform(),architecture:arch(),os:release(),node:process.version,steps:[]};
 const env=Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('VSCODE_') && key!=='ELECTRON_RUN_AS_NODE'));
@@ -42,7 +42,8 @@ try {
   await run('editor-service',[npmCli,'run','test:editor:service']);
   await run('integrity',[npmCli,'run','test:integrity']);
   if (process.platform==='darwin') await run('local-disk-full',['scripts/test-disk-full.mjs']);
-  await run('package',[npmCli,'run','package']);
+  const packageFlags=process.argv.includes('--pre-release') ? ['--','--pre-release']:[];
+  await run('package',[npmCli,'run','package',...packageFlags]);
   await run('namespace-migration',['scripts/test-namespace-migration.mjs'],{VSCODE_TEST_EXECUTABLE:minimum});
   for (const [label,executable] of [['minimum',minimum],['stable',stable]]) {
     const settings={VSCODE_TEST_EXECUTABLE:executable};

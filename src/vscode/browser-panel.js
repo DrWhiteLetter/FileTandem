@@ -6,13 +6,13 @@ import { isPreviewImage,registerImagePreviews } from './image-preview.js';
 import {LOCAL_PROFILE_ID} from '../application/local-transfer.js';
 import {currentFilePolicy} from './file-options.js';
 import {isBackupPath} from '../application/file-policy.js';
-import {planRemoteBackup,executeRemoteBackup,restoreRemoteBackup} from '../application/remote-backup.js';
+import {restoreRemoteBackup} from '../application/remote-backup.js';
 import {serverIdentity} from '../adapters/ssh/host-keys.js';
 import { coalescedRefresh } from '../application/coalesced-refresh.js';
 import { browserSettings } from '../shared/browser-settings.js';
 import { vscode,language,t } from './localized-vscode.js';
 import { randomUUID,randomBytes } from 'node:crypto';
-import { planRemoteDelete,executeRemoteDelete } from '../application/remote-delete.js';
+import { deleteBrowserEntries } from './browser-delete.js';
 import { trashLocal } from './local-operations.js';
 import { hasDesktopAccess } from '../application/access-policy.js';
 import { executionLocation } from './local-proof.js';
@@ -26,6 +26,7 @@ import { DirectoryBrowser } from '../application/directory-browser.js';
 import { browserViewState } from '../shared/browser-view-state.js';
 import { pathFavorites } from '../application/path-favorites.js';
 import { browserRequest } from '../shared/browser-messages.js';
+import { trackTransferSubmissions } from './transfer-submissions.js';
 export function registerBrowser(context,profileUI) {
   // The workbench must consume forwarded Commander keys instead of debugging.
   profileUI.command('filetandem.consumeCommanderKey',() => {});
@@ -49,6 +50,14 @@ export function registerBrowser(context,profileUI) {
     let alive=true;const recent=new Set();
     const localSide=side => side==='local' || !profile;
     const queueOwner=()=>profile?.id ?? LOCAL_PROFILE_ID;
+    const engine=profileUI.transfers.engine;
+    const publishSubmissions=submissions=>{if (alive) void panel.webview.postMessage({version:1,type:'transferSubmissions',sessionId,submissions});};
+    const submissions=trackTransferSubmissions(publishSubmissions,owner=>owner===queueOwner(),
+      id=>engine.queue.get(id));
+    const submitSelection=(requestId,owner,direction,paths,names,destination)=>{
+      const submit=()=>owner ? engine.submit(owner.id,direction,paths,destination):engine.submitLocal(direction,paths,destination);
+      return requestId ? submissions.run(requestId,owner?.id ?? LOCAL_PROFILE_ID,names,submit):submit();
+    };
     const model=() => {const policy=currentFilePolicy();return ({version:1,type:'browserModel',mode:profile ? 'remote':'local',sessionId,diagnostics,autoUpload:profileUI.transfers.autoUpload.state(profile?.id),pathFavorites:favorites.get(profile?.id),locale:language(),profileId:profile?.ephemeral ? undefined:profile?.id,...transferView(profileUI.transfers.engine.queue.list(queueOwner())),queuePaused:profileUI.transfers.engine.queue.paused,local:{...annotate(local.state,policy),canBack:local.index>0,canForward:local.index+1<local.history.length},remote:{...annotate(remote.state,policy),entries:annotate(remote.state,policy).entries.map(entry=>({...entry,previewStatus:profile ? openingProgress.state(profile,entry.path):undefined})),canBack:remote.index>0,canForward:remote.index+1<remote.history.length},...browserSettings(key => vscode.workspace.getConfiguration('filetandem').get(key)),connection:profile ? {...profileUI.sessions.snapshot(profile.id),name:profile.name} : {state:'disconnected'}});};
     const publish=() => {if (alive) {panel.title=profile ? `FileTandem · ${profile.name}`:'FileTandem';void panel.webview.postMessage(model());}};
     let start;try {start=localStart(restored.paths?.local ?? profile?.localPath);} catch {start=localStart();}
@@ -83,7 +92,12 @@ export function registerBrowser(context,profileUI) {
     const dirtyPanes=new Set();
     const transferRefresh=coalescedRefresh(() => {
       const sides=[...dirtyPanes];dirtyPanes.clear();
-      return Promise.allSettled(sides.map(side=>side==='local' ? local.refresh():!profile || profileUI.sessions.snapshot(profile.id).state==='connected' ? remote.refresh():Promise.resolve()));
+      const owner=profile;
+      return Promise.allSettled(sides.map(side=>{
+        const pane=side==='local' ? local:remote;
+        const allowed=()=>alive && (side==='local' || profile===owner && (!owner || profileUI.sessions.snapshot(owner.id).state==='connected'));
+        return pane.refreshIfCurrent(pane.state.path,allowed,{background:true});
+      }));
     });
     const configuration=vscode.workspace.onDidChangeConfiguration(e => {if (e.affectsConfiguration('filetandem')) publish();});
     const transferChanges=profileUI.transfers.changed.event(() => {
@@ -106,8 +120,7 @@ export function registerBrowser(context,profileUI) {
       let destination=message.side === 'local' ? remote.state.path:local.state.path;if (message.destinationPath && message.destinationPath!==destination) throw new Error("Transfer destination changed; select again.");
       if (message.destination === 'choose') {const folders=await vscode.window.showOpenDialog({title:"Download to",canSelectFolders:true,canSelectFiles:false,canSelectMany:false});if (!folders?.length) return;destination=localFileUri(folders[0]);}
       profileUI.guard();if (!alive) return;if (profile!==owner) throw new Error("Transfer destination changed.");if (message.destination==='opposite' && destination!==(message.side==='local' ? remote.state.path:local.state.path)) throw new Error("Transfer destination changed.");
-      if (!profile) await profileUI.transfers.engine.submitLocal(message.side==='local' ? 'upload':'download',selected.map(e=>e.path),destination);
-      else await profileUI.transfers.engine.submit(profile.id,message.side === 'local' ? 'upload':'download',selected.map(e => e.path),destination);
+      await submitSelection(message.id,owner,message.side==='local' ? 'upload':'download',selected.map(entry=>entry.path),selected.map(entry=>entry.name),destination);
     };
     let syncing=false;
     const synchronize=async () => {
@@ -166,9 +179,11 @@ ${currentFilePolicy().backupRemoteDeletes ? t('Removed remote files are renamed 
         const selected=message.ids.map(id => browser.state.entries.find(entry => entry.id === id));
         if (selected.some(entry => !entry)) throw new Error("Selection is outdated; refresh first.");
         if (['open','edit'].includes(message.action)) {if (selected.length!==1 || selected[0].kind!=='file') throw new Error("Select a regular file.");if (isPreviewImage(selected[0].path)) {if (localSide(message.side)) await images.openLocal(selected[0].path);else await images.openRemote(profile,selected[0].path,() => transfer({side:'remote',ids:message.ids,destination:'choose'}));return;}if (localSide(message.side)) await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.file(selected[0].path)));else {const uri=await openingProgress.run(profile,selected[0].path,report=>profileUI.editor.show(profile,selected[0].path,() => transfer({side:'remote',ids:message.ids,destination:'choose'}),report));if (message.action==='edit' && uri?.scheme==='filetandem') await profileUI.editor.enable(uri);}return;}
-        const parent=browser.state.path;const windows=localSide(message.side) && process.platform === 'win32';
-        const options={windows,join:localSide(message.side) ? join:posix.join};
-        const adapter=localSide(message.side) ? {
+        const parent=browser.state.path,isLocal=localSide(message.side),actionProfile=profile;
+        const actionTransport=isLocal ? undefined:profileUI.sessions.transport(actionProfile.id);
+        const windows=isLocal && process.platform === 'win32';
+        const options={windows,join:isLocal ? join:posix.join};
+        const adapter=isLocal ? {
           stat:path => files.stat(vscode.Uri.file(localPath(path))),
           mkdir:path => files.mkdir(path),
           chmod:(path,mode) => files.chmod(path,mode),
@@ -176,9 +191,9 @@ ${currentFilePolicy().backupRemoteDeletes ? t('Removed remote files are renamed 
         } : await service();
         if (['delete','properties','chmod','restoreBackup'].includes(message.action)) {
           if (!selected.length || (message.action !== 'delete' && selected.length !== 1)) throw new Error("Select suitable entries.");
-          const actionProfile=profile,actionTransport=!localSide(message.side) ? profileUI.sessions.transport(profile.id):undefined;
-          const sameConnection=()=>localSide(message.side) || profile===actionProfile && profileUI.sessions.snapshot(actionProfile.id).state==='connected' && profileUI.sessions.matches(actionProfile) && profileUI.sessions.transport(actionProfile.id)===actionTransport;
-          const allowed=() => sameConnection() && !profileUI.transfers.engine.autoUploads.has(profile?.id) && alive && browser.state.path === parent && hasDesktopAccess(executionLocation(context),vscode.workspace.isTrusted);
+          const sameConnection=()=>profile===actionProfile && (isLocal || profileUI.sessions.snapshot(actionProfile.id).state==='connected' && profileUI.sessions.matches(actionProfile) && profileUI.sessions.transport(actionProfile.id)===actionTransport);
+          const sessionAllowsAction=() => alive && sameConnection() && !profileUI.transfers.engine.autoUploads.has(actionProfile?.id) && hasDesktopAccess(executionLocation(context),vscode.workspace.isTrusted);
+          const allowed=() => sessionAllowsAction() && browser.state.path === parent;
           if(message.action==='restoreBackup') {
             if(localSide(message.side) || !isBackupPath(selected[0].path)) throw new Error('Select a remote .bak backup to restore.');
             const original=selected[0].path.replace(/\.bak(?:\.\d+)?$/i,'');
@@ -194,36 +209,20 @@ Size: ${info.size} bytes
 Modified: ${new Date(info.modified).toLocaleString(language())}
 Permissions: ${info.mode.toString(8).padStart(3,'0')}${info.kind === 'symlink' ? `\nLink target: ${info.linkTarget}`:''}`},"Close");return;
           }
-          if (message.action === 'chmod') {
-            if (selected[0].kind === 'symlink') throw new Error("Symlink permissions are not modified.");
-            const mode=await vscode.window.showInputBox({title:`FileTandem: Permissions for ${selected[0].name} (octal, e.g. 644)`,value:selected[0].mode.toString(8).padStart(3,'0'),validateInput:value => /^[0-7]{3}$/.test(value) ? undefined:"Enter three octal digits 000–777."});
-            if (mode === undefined) return;if (!allowed()) throw new Error("Permission is no longer valid.");if (!/^[0-7]{3}$/.test(mode)) throw new Error("Invalid permissions.");await adapter.chmod(selected[0].path,parseInt(mode,8));
-          } else {
-            const policy=currentFilePolicy(),paths=selected.map(entry=>entry.path),owner=profile;
-            const backupSelections=selected.filter(entry=>isBackupPath(entry.path));
-            if(!localSide(message.side) && backupSelections.length && backupSelections.length!==selected.length) throw new Error('Delete backup files separately to remove them permanently.');
-            const backup=!localSide(message.side) && policy.backupRemoteDeletes && !backupSelections.length;
-            let plan=!localSide(message.side) ? backup ? await planRemoteBackup(adapter,paths):await planRemoteDelete(adapter,paths):undefined;
-            const choice=localSide(message.side) ? 'Move to Trash':backup ? 'Create .bak backups':'Delete permanently';
-            const count=backup ? plan.length:plan?.length ?? selected.length;
-            const detail=backup ? t('Selected files and folders are renamed beside the originals. Existing backups are kept with numbered names. Backups are excluded from transfers and automatic deletion. Backups beside website files may be publicly downloadable; block access on the web server.'):!localSide(message.side) ? t('Includes subfolders; symlink targets are not deleted.'):t('Includes subfolders. Trash errors do not trigger permanent deletion.');
-            const title=localSide(message.side) ? `Local: Move ${count} selected entries to Trash?`:backup ? `Remote: Back up ${count} selected entries instead of deleting them?`:`Remote: Permanently delete ${count} entries?`;
-            const choices=backup ? [choice,'Delete without backup']:[choice];
-            const confirmed=await vscode.window.showWarningMessage(title,{modal:true,detail:`${parent}\n${selected.slice(0,10).map(entry=>entry.name).join('\n')}\n${detail}${backup ? '\n'+t('Deleting without a backup permanently removes the selected entries, including subfolders. Symlink targets are not deleted.'):''}`},...choices);
-            const permitted=()=>allowed() && profile===owner && currentFilePolicy().signature===policy.signature;
-            if(!choices.includes(confirmed)) return;
-            const createBackup=backup && confirmed===choice;
-            if(!permitted()) throw new Error('Permission is no longer valid.');
-            try {
-              if(localSide(message.side)) await trashLocal(paths,permitted);
-              else {
-                const roots=paths.slice().sort().filter((path,index,all)=>!all.slice(0,index).some(parent=>path.startsWith(parent+'/')));
-                if(backup && !createBackup) plan=await planRemoteDelete(adapter,paths);
-                const locked=async index=>index===roots.length ? createBackup ? executeRemoteBackup(adapter,plan,permitted):executeRemoteDelete(adapter,plan,permitted):profileUI.transfers.engine.queue.maintain(profileUI.transfers.engine.key({direction:'upload',server:serverIdentity(profile.host,profile.port).id},roots[index]),()=>locked(index+1));
-                await locked(0);
-              }
-            } finally {if(alive) await browser.refresh();}
+          if (message.action === 'delete') {
+            const policy=currentFilePolicy();
+            await deleteBrowserEntries({
+              vscode,adapter,isLocal,parent,selected,backupRemoteDeletes:policy.backupRemoteDeletes,
+              permitted:()=>sessionAllowsAction() && currentFilePolicy().signature===policy.signature,
+              alive:()=>alive,trash:(paths,permitted,onEntry)=>trashLocal(paths,permitted,undefined,onEntry),
+              maintain:(root,run)=>profileUI.transfers.engine.queue.maintain(profileUI.transfers.engine.key({direction:'upload',server:serverIdentity(actionProfile.host,actionProfile.port).id},root),run),
+              refresh:()=>browser.refreshIfCurrent(parent,()=>alive && sameConnection()),
+            });
+            return;
           }
+          if (selected[0].kind === 'symlink') throw new Error("Symlink permissions are not modified.");
+          const mode=await vscode.window.showInputBox({title:`FileTandem: Permissions for ${selected[0].name} (octal, e.g. 644)`,value:selected[0].mode.toString(8).padStart(3,'0'),validateInput:value => /^[0-7]{3}$/.test(value) ? undefined:"Enter three octal digits 000–777."});
+          if (mode === undefined) return;if (!allowed()) throw new Error("Permission is no longer valid.");if (!/^[0-7]{3}$/.test(mode)) throw new Error("Invalid permissions.");await adapter.chmod(selected[0].path,parseInt(mode,8));
           await browser.refresh();return;
         }
         if (message.action === 'rename'  && selected.length !== 1) throw new Error("Select exactly one entry to rename.");
@@ -248,10 +247,10 @@ Permissions: ${info.mode.toString(8).padStart(3,'0')}${info.kind === 'symlink' ?
         if(message.type==='settings') await vscode.commands.executeCommand('filetandem.openSettings');
         else if (message.type === 'autoUploadStart') await startAutoUpload();
         else if (message.type === 'autoUploadStop') profileUI.transfers.autoUpload.stop(profile?.id);
-        else if (message.type === 'ready') {handshakes++;await Promise.all([local.refresh(),...(!profile || profileUI.sessions.snapshot(profile.id).state === 'connected' ? [remote.refresh()] : [])]);publish();}
+        else if (message.type === 'ready') {handshakes++;publishSubmissions(submissions.snapshot());await Promise.all([local.refresh(),...(!profile || profileUI.sessions.snapshot(profile.id).state === 'connected' ? [remote.refresh()] : [])]);publish();}
         else if (message.type === 'pathFavorite') {await favorites.set(message.side,profile?.id,message.path,message.favorite);for (const view of views) view.publish();}
         else if (message.type === 'connect') {
-          const chosen=await profileUI.choose();if (chosen && alive) {await profileUI.connect(chosen);if (!alive) return;profile=chosen;remoteFiles?.close();remoteTransport=undefined;opening=undefined;remote.history=[chosen.remotePath];remote.index=0;await remote.navigate(chosen.remotePath,{history:false});}
+          const chosen=await profileUI.choose();if (chosen && alive) {await profileUI.connect(chosen);if (!alive) return;profile=chosen;publishSubmissions(submissions.snapshot());remoteFiles?.close();remoteTransport=undefined;opening=undefined;remote.history=[chosen.remotePath];remote.index=0;await remote.navigate(chosen.remotePath,{history:false});}
         } else if (message.type==='renderProof') {view.renderProof={rows:message.rows,height:message.height,rowHeight:message.rowHeight,scrollHeight:message.scrollHeight,theme:message.theme,focusColor:message.focusColor};}
         else if (message.type === 'newSession') {open(profile);}
         else if (message.type === 'disconnect') {if (profile) await profileUI.disconnect(profile);}
@@ -274,10 +273,14 @@ Permissions: ${info.mode.toString(8).padStart(3,'0')}${info.kind === 'symlink' ?
         }
         else if (message.type === 'selectUpload') {
           profileUI.transfers.engine.assertManual(profile?.id);
+          if (remote.state.status!=='ready') throw new Error('Load the destination folder first.');
           const owner=profile,destination=remote.state.path;
           const uris=await vscode.window.showOpenDialog({defaultUri:vscode.Uri.file(localStart()),canSelectFiles:true,canSelectFolders:true,canSelectMany:true,title:profile ? "Upload files/folders":"Copy files/folders …"});
-          if (profile!==owner || remote.state.path!==destination) throw new Error('Transfer destination changed.');
-          if (uris?.length && alive) {if (!profile) await profileUI.transfers.engine.submitLocal('upload',uris.map(localFileUri),remote.state.path);else await profileUI.transfers.engine.submit(profile.id,'upload',uris.map(localFileUri),remote.state.path);}
+          if (uris?.length && alive) {
+            if (profile!==owner || remote.state.status!=='ready' || remote.state.path!==destination) throw new Error('Transfer destination changed.');
+            const paths=uris.map(localFileUri);
+            await submitSelection(message.id,owner,'upload',paths,paths.map(value=>path.basename(value) || value),destination);
+          }
         }
         else if (message.type === 'synchronize') await synchronize();
         else if (message.type === 'transfer') await transfer(message);

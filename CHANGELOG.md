@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9 Beta – 02.12.2026
+
+- Für jeden manuellen Transfer den Namen, die Vorbereitung und die Aufnahme in die Warteschlange anzeigen. Mehrere Ordner lassen sich nacheinander hinzufügen, auch wenn Transfers laufen oder die Zielliste im Hintergrund aktualisiert wird.
+- Vor dem Löschen entfernter Ordner die laufende Prüfung anzeigen. Beim endgültigen Löschen Fortschritt und Abschluss melden. Der bestätigte Vorgang behält seine ursprünglich ausgewählten Pfade bei einem Ordnerwechsel.
+- Für die Löschvorprüfung Metadaten aus der Ordnerliste wiederverwenden. Über SFTP bis zu acht Dateilöschungen parallel ausführen und Ordner nach ihren Inhalten entfernen.
+
 ## 1.0.7 Beta – 25.11.2026
 
 - Optionale Transferanimationen mit Fußball, Basketball und Skateboard auf einer Miniramp. „Zufällig“ wählt eine Sportart je Anzeige.

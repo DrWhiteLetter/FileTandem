@@ -4,10 +4,11 @@ import {snapshotEqual} from './transfer-file.js';
 import {requireNewTarget} from './file-operations.js';
 const checkPath=path => {if(typeof path!=='string' || !path.startsWith('/') || path==='/' || posix.normalize(path)!==path || path.includes('\0') || path.length>4096) throw new Error('Invalid remote backup path.');};
 /** Rename whole selected roots, never traverse links or overwrite an existing backup. */
-export async function planRemoteBackup(service,paths) {
+export async function planRemoteBackup(service,paths,checkPermission=()=>{}) {
   if(!Array.isArray(paths) || !paths.length || paths.length>1000) throw new Error('Invalid remote backup selection.');
   const roots=[...new Set(paths)].sort((a,b)=>a.length-b.length),plan=[];
   for(const path of roots) {
+    checkPermission();
     checkPath(path);if(isBackupPath(path)) throw new Error('Delete backup files separately to remove them permanently.');
     if(plan.some(entry=>path.startsWith(entry.path+'/'))) continue;
     const info=await service.stat(path);if(!['file','directory','symlink'].includes(info.kind)) throw new Error('This entry cannot be backed up by renaming.');
@@ -30,8 +31,13 @@ export async function backupRemoteEntry(service,path,allowed,expected) {
   }
   throw new Error('No available backup filename found.');
 }
-export async function executeRemoteBackup(service,plan,allowed) {
-  const result=[];for(const entry of plan) result.push({source:entry.path,target:await backupRemoteEntry(service,entry.path,allowed,entry.info)});return result;
+export async function executeRemoteBackup(service,plan,allowed,onEntry=()=>{}) {
+  const result=[];
+  for(const entry of plan) {
+    result.push({source:entry.path,target:await backupRemoteEntry(service,entry.path,allowed,entry.info)});
+    onEntry();
+  }
+  return result;
 }
 export async function restoreRemoteBackup(service,path,allowed) {
   checkPath(path);if(!isBackupPath(path)) throw new Error('Select a .bak backup to restore.');

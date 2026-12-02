@@ -390,3 +390,47 @@ test('Demo initial-letter navigation follows a clicked row in either pane',async
     assert.ok(pane.contains(doc.activeElement));assert.match(doc.activeElement.textContent,/index.html/);assert.equal(doc.activeElement.getAttribute('aria-selected'),'true');
   }
 });
+
+test('two folder uploads show independent feedback with the transfer queue collapsed',async () => {
+  const dom=new JSDOM('<html lang="de"><div id="root"></div></html>',{runScripts:'outside-only',url:'https://filetandem.test'});
+  dom.window.MessageChannel=class {constructor(){this.port1={onmessage:null};this.port2={postMessage:()=>setTimeout(()=>this.port1.onmessage?.(),0)};}};
+  dom.window.IS_REACT_ACT_ENVIRONMENT=true;
+  dom.window.eval(result.outputFiles.find(file=>file.path.endsWith('.js')).text);
+  const messages=[],sessionId='browser-session';
+  await dom.window.testMountBrowser({getState:()=>({version:1,queueOpen:false}),postMessage:message=>messages.push(message)},sessionId);
+  const dispatch=payload=>dom.window.testAct(()=>dom.window.dispatchEvent(new dom.window.MessageEvent('message',{
+    data:dom.window.JSON.parse(JSON.stringify({version:1,sessionId,...payload})),
+  })));
+  const folder=name=>({id:'/tmp/'+name,path:'/tmp/'+name,name,kind:'directory',size:0,modified:0,mode:0o755});
+  const doc=dom.window.document;
+  const model={type:'browserModel',locale:'de',connection:{state:'connected',protocol:'sftp'},
+    local:{path:'/tmp',status:'ready',entries:[folder('Ordner A'),folder('Ordner B')]},
+    remote:{path:'/target',status:'loading',entries:[]}};
+  await dispatch(model);
+  const upload=doc.querySelector('.pane:first-child .pane-transfer-button');
+  const rows=doc.querySelectorAll('.pane:first-child tr[data-entry-id]');
+  await dom.window.testAct(()=>{rows[0].click();});
+  assert.equal(upload.disabled,true);
+  model.remote.status='ready';
+  await dispatch(model);
+  assert.equal(upload.disabled,false);
+  await dom.window.testAct(()=>{upload.click();});
+  const first={id:messages.at(-1).id,name:'Ordner A',selected:1,status:'preparing',count:0};
+  await dispatch({type:'transferSubmissions',submissions:[first]});
+  await dom.window.testAct(()=>{rows[1].click();});
+  assert.equal(upload.disabled,false);
+  await dom.window.testAct(()=>{upload.click();});
+  assert.equal(messages.at(-1).type,'transfer');
+  assert.equal(messages.at(-1).ids[0],'/tmp/Ordner B');
+  assert.equal(messages.at(-1).destinationPath,'/target');
+  const second={id:messages.at(-1).id,name:'Ordner B',selected:1,status:'preparing',count:0};
+  const text=()=>[...doc.querySelectorAll('.transfer-submission')].map(row=>row.textContent);
+  await dispatch({type:'transferSubmissions',submissions:[first,second]});
+  assert.match(text()[0],/Ordner A.*wird vorbereitet/);
+  assert.match(text()[1],/Ordner B.*wird vorbereitet/);
+  await dispatch({type:'transferSubmissions',submissions:[first,{...second,status:'added',count:1250}]});
+  assert.match(text()[0],/Ordner A.*wird vorbereitet/);
+  assert.match(text()[1],/Ordner B.*Zur Warteschlange hinzugefügt · 1\.250 Einträge/);
+  assert.equal(doc.querySelector('.queue-toggle').getAttribute('aria-expanded'),'false');
+  dom.window.close();
+});

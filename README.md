@@ -10,17 +10,15 @@ Transfer folders over SFTP/SCP, compare changes and edit remote files without le
 
 **[Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=RootShellForge.filetandem)** · [Deutsche Anleitung](README.de.md) · [Changes](CHANGELOG.md) · [Report an issue](https://github.com/DrWhiteLetter/FileTandem/issues)
 
-Free and open source · MIT licence · English and German interface · Stable 1.0.6 · Pre-release 1.0.7
+Free and open source · MIT licence · English and German interface · Stable 1.0.6 · Pre-release 1.0.9
 
-**[Sports animations during transfers · 1.0.7 Beta](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.7)**
+**[Try FileTandem 1.0.9 Beta](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.9)**
 
-Pre-release 1.0.7. Choose Football, Basketball, Skateboard or Random under Transfer Animation in FileTandem settings. Disabled by default.
+Each upload shows the folder name and whether FileTandem is preparing it or has added it to the queue. Remote deletion shows progress and continues when you browse to another folder. SFTP can delete up to eight files in parallel.
 
-![A basketball player dribbling beside the progress bar of a simulated upload](media/sports-1.0.7-beta-en.png)
+![FileTandem 1.0.9 Beta showing one folder added to the transfer queue and another being prepared](media/transfer-feedback-1.0.9-en.png)
 
-![FileTandem 1.0.5 Beta: resizable file panes and transfer history](media/filetandem-1.0.5-beta.png)
-
-*Screenshot from 1.0.5 Beta; the interface is unchanged in stable 1.0.6. Synthetic test data; no real transfer. German interface shown. Drag the pane divider to resize; click a file or folder and press a letter to jump to the next matching name.*
+*FileTandem 1.0.9 Beta with synthetic sample data. [Optional sports animations introduced in 1.0.7 Beta](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.7).*
 
 ![FileTandem quick tour: connection, upload and remote editor on an isolated test server](media/filetandem-quick-tour.gif)
 
