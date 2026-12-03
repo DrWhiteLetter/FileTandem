@@ -431,6 +431,9 @@ test('two folder uploads show independent feedback with the transfer queue colla
   await dispatch({type:'transferSubmissions',submissions:[first,{...second,status:'added',count:1250}]});
   assert.match(text()[0],/Ordner A.*wird vorbereitet/);
   assert.match(text()[1],/Ordner B.*Zur Warteschlange hinzugefügt · 1\.250 Einträge/);
+  await dispatch({type:'transferSubmissions',submissions:[first]});
+  assert.equal(text().length,1);
+  assert.match(text()[0],/Ordner A.*wird vorbereitet/);
   assert.equal(doc.querySelector('.queue-toggle').getAttribute('aria-expanded'),'false');
   dom.window.close();
 });

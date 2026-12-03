@@ -12,11 +12,12 @@ exports.activate=async context => {
   const base={version:1,type:'browserModel',sessionId,locale:'de',commanderKeys:true,connection:{id:'preview',name:'beispiel.de',state:'connected',protocol:'sftp'},local:{path:source,status:'ready',entries:entries(source)},remote:{path:target,status:'ready',entries:entries(target)},queue:[job('older','completed','index.html',{attempt:{part:target+'/.part'}}),job('failed','failed','stylesheet-mit-einem-sehr-langen-dateinamen.css',{error:'Transfer fehlgeschlagen; Quelle/Ziel und Verbindung prüfen.',attempt:{part:target+'/.part'},protocol:'sftp'}),job('latest','completed','README.md')],pathFavorites:{local:[source],remote:[target]}};
   let current,ready=false,config={theme:'Default Dark Modern',scenario:'watch'};
   const publish=() => {current=structuredClone(base);current.locale=config.locale ?? 'de';
-    if (['release','transfer-submissions'].includes(config.scenario)) {
-      for (const side of ['local','remote']) {const root=side==='local'?source:target;current[side].entries=[entry(root,'assets','directory'),entry(root,config.scenario==='transfer-submissions' ? 'components':'src','directory'),entry(root,'docs','directory'),entry(root,'index.html','file',15229),entry(root,'style.css','file',20755),entry(root,'README.md','file',6432),entry(root,'LICENSE','file',1086)];}
+    const showSubmissions=['transfer-submissions','transfer-submissions-expired'].includes(config.scenario);
+    if (config.scenario==='release' || showSubmissions) {
+      for (const side of ['local','remote']) {const root=side==='local'?source:target;current[side].entries=[entry(root,'assets','directory'),entry(root,showSubmissions ? 'components':'src','directory'),entry(root,'docs','directory'),entry(root,'index.html','file',15229),entry(root,'style.css','file',20755),entry(root,'README.md','file',6432),entry(root,'LICENSE','file',1086)];}
       current.queue=[job('index','completed','index.html',{batchId:'demo-upload',protocol:'sftp',verification:'size',bytes:15229}),job('styles','completed','style.css',{batchId:'demo-upload',protocol:'sftp',verification:'size',bytes:20755}),job('logo','queued','assets/logo.svg',{batchId:'demo-upload',protocol:'sftp',bytes:0}),job('image','running','assets/hero.webp',{batchId:'demo-upload',protocol:'sftp',bytes:524288,rate:262144})];
     }
-    if (config.scenario==='transfer-submissions') {
+    if (showSubmissions) {
       current.queueSummary={total:1248,active:930,failures:0,successful:318,settled:318,retryIds:[],
         progress:{total:1248,settled:318,completed:318,failed:0,skipped:0,cancelled:0,running:1,bytes:105379430,rate:262144}};
     }
@@ -30,10 +31,10 @@ exports.activate=async context => {
     if (config.scenario==='running') current.queue.push(job('active','running','large-video.mp4'),job('waiting','queued','assets/logo.svg'));
     if (ready) {
       void panel.webview.postMessage(current);
-      const submissions=config.scenario==='transfer-submissions' ? [
-        {id:'assets',name:'assets',selected:1,status:'added',count:1248},
+      const submissions=showSubmissions ? [
         {id:'components',name:'components',selected:1,status:'preparing',count:0},
       ]:[];
+      if (config.scenario==='transfer-submissions') submissions.unshift({id:'assets',name:'assets',selected:1,status:'added',count:1248});
       void panel.webview.postMessage({version:1,type:'transferSubmissions',sessionId,submissions});
     }
   };

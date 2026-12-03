@@ -18,7 +18,7 @@ Passwort, Schlüssel mit optionaler Passphrase, expliziter SSH-Agent und Keyboar
 
 FileTandem migriert alte `xscp`-Einstellungen automatisch nach `filetandem`; bereits gesetzte neue Werte bleiben erhalten. Für Commander-Tasten in den VS-Code-Einstellungen nach `@id:filetandem.commanderKeys` suchen. Alte Befehl-IDs bleiben für eigene Tastenkürzel kompatibel. Die neue Extension-ID übernimmt keinen Speicher der bisherigen Identität; nach dem Update offene Remote-Editoren erneut aus dem Dateimanager öffnen.
 
-Die Vorabversion 1.0.9 mit `npm run package -- --pre-release` bauen. Das Paket liegt unter `out/FileTandem-1.0.9.vsix`. Die geprüfte VSIX gibt es im [GitHub Pre-Release](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.9).
+Die Vorabversion 1.0.11 mit `npm run package -- --pre-release` bauen. Das Paket liegt unter `out/FileTandem-1.0.11.vsix` und lässt sich über **Aus VSIX installieren…** testen. Die veröffentlichte Vorabversion 1.0.9 gibt es im [GitHub Pre-Release](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.9).
 
 Stabile VSIX: [GitHub Release 1.0.6](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.6). Im Marketplace die stabile Version installieren oder aktualisieren; ein Wechsel zur Vorabversion ist nicht erforderlich. Der Veröffentlichungsnachweis steht im verlinkten Release-Nachweis.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.11 Beta – 03.12.2026
+
+- Die Rückmeldung zur Aufnahme in die Warteschlange verschwindet nach fünf Sekunden. Parallele Aufträge bleiben während ihrer Vorbereitung sichtbar; der Transferfortschritt steht weiterhin in der Warteschlange.
+
 ## 1.0.9 Beta – 02.12.2026
 
 - Für jeden manuellen Transfer den Namen, die Vorbereitung und die Aufnahme in die Warteschlange anzeigen. Mehrere Ordner lassen sich nacheinander hinzufügen, auch wenn Transfers laufen oder die Zielliste im Hintergrund aktualisiert wird.
