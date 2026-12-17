@@ -7,8 +7,9 @@ import { requireDesktopAccess } from '../application/access-policy.js';
 
 export function registerManager(context) {
   const sessions = new ManagerSessions();
+  const panels=new Set();
   let handshakes = 0;
-  context.subscriptions.push({ dispose: () => sessions.dispose() });
+  context.subscriptions.push({ dispose: () => {for (const panel of panels) panel.dispose();sessions.dispose();} });
   const attach = (panel, state) => {
     requireDesktopAccess(executionLocation(context), vscode.workspace.isTrusted);
     const sessionId = randomUUID();
@@ -25,12 +26,12 @@ export function registerManager(context) {
         if (response) { if (message.type === 'ready') handshakes++; lastResponse=response;void panel.webview.postMessage({...response,locale:language()}); }
       } catch { /* No effect or credential/error details sent to the webview. */ }
     });
-    panel.onDidDispose(() => { receive.dispose();config.dispose(); });
+    panel.onDidDispose(() => { panels.delete(panel);sessions.remove(sessionId);receive.dispose();config.dispose(); });
     const script = panel.webview.asWebviewUri(vscode.Uri.joinPath(assets,'webview.js'));
     const style = panel.webview.asWebviewUri(vscode.Uri.joinPath(assets,'webview.css'));
     const nonce = randomBytes(24).toString('base64');
     panel.webview.html = `<!DOCTYPE html><html lang="${language()}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="filetandem-session" content="${sessionId}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${panel.webview.cspSource}; font-src ${panel.webview.cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${style}"><title>FileTandem</title></head><body><div id="root"></div><script id="filetandem-state" type="application/json" nonce="${nonce}">${JSON.stringify(restoreViewState(state ?? {version:1,hidden:vscode.workspace.getConfiguration('filetandem').get('showHiddenFiles')})).replaceAll('<','\\u003c')}</script><script nonce="${nonce}" src="${script}"></script></body></html>`;
-    context.subscriptions.push(panel);
+    panels.add(panel);
     return panel;
   };
   const open = () => {

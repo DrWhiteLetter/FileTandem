@@ -11,7 +11,7 @@ export async function scanUploadSource(root,exclude=()=>false,onEntry) {
     if (info.isSymbolicLink() || (!info.isFile() && !info.isDirectory())) return;
     const kind=info.isDirectory() ? 'directory':'file';
     if(relative && exclude(path,kind)) return;
-    result.set(relative,{path,kind,stamp:JSON.stringify([kind,info.size,info.mtimeMs,info.ctimeMs,info.ino,info.dev])});
+    result.set(relative,{path,kind,stamp:JSON.stringify(kind==='directory' ? [kind,info.ino,info.dev] : [kind,info.size,info.mtimeMs,info.ctimeMs,info.ino,info.dev])});
     if (relative) onEntry?.(result.size-1);
     let names=[];if (kind==='directory') {try {names=await readdir(path);} catch(error) {if (relative && error.code==='ENOENT') {result.delete(relative);return;}throw error;}}
     for (const name of names) {

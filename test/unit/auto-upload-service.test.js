@@ -143,9 +143,14 @@ test('a failed parallel check drains pending reads before stopping and prevents 
   await writeFile(join(f.remote,'two'),'keep');
   await writeFile(join(f.local,'new'),'new');
   let finished=false;
-  f.target.hash=async path=>{
-    if (path.endsWith('/one')) throw new Error('check failed');
-    await new Promise(resolve=>setTimeout(resolve,20));
+  const started=Promise.withResolvers();
+  f.target.hash=async (path,signal)=>{
+    if (path.endsWith('/one')) {
+      await started.promise;
+      throw new Error('check failed');
+    }
+    started.resolve();
+    await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
     finished=true;
     return 'hash';
   };
@@ -153,4 +158,16 @@ test('a failed parallel check drains pending reads before stopping and prevents 
   assert.equal(finished,true);
   assert.equal(f.service.state('test').starting,false);
   assert.deepEqual((await readdir(f.remote)).sort(),['one','two']);
+});
+
+test('case-only local renames propagate after two stable observations',async t=>{
+  const f=await fixture(t);
+  await writeFile(join(f.local,'name.txt'),'original');
+  const monitor=await f.start();
+  await rename(join(f.local,'name.txt'),join(f.local,'Name.txt'));
+  await monitor.tick();
+  await monitor.tick();
+  assert.equal(monitor.state.error,'');
+  assert.deepEqual(await readdir(f.remote),['Name.txt']);
+  assert.equal(await readFile(join(f.remote,'Name.txt'),'utf8'),'original');
 });

@@ -96,4 +96,19 @@ export class ScpReader {
     if (await this.readSome(1)) throw new ScpError('SCP_TRAILING_DATA', 'Zusätzliche SCP-Daten nach der angeforderten Datei.');
   }
 }
-export const writeChannel = (channel, data) => new Promise((resolve, reject) => channel.write(data, error => {if (error) reject(error);else {channel[EXEC_ACTIVITY]?.();resolve();}} ));
+export const writeChannel=(channel,data)=>new Promise((resolve,reject)=>{
+  let settled=false;
+  const finish=error=>{
+    if (settled) return;
+    settled=true;
+    channel.off('close',closed);
+    channel.off('error',finish);
+    if (error) reject(error);
+    else {channel[EXEC_ACTIVITY]?.();resolve();}
+  };
+  const closed=()=>finish(new ScpError('SCP_CONNECTION_CLOSED','SCP-Kanal beim Schreiben geschlossen.'));
+  if (channel.destroyed || channel.closed || channel.writableEnded) return closed();
+  channel.once('close',closed);
+  channel.once('error',finish);
+  try {channel.write(data,finish);} catch (error) {finish(error);}
+});

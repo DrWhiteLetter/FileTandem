@@ -4,6 +4,10 @@ const text = (value,label,max=1024) => {
   if (typeof value !== 'string' || !value.trim() || value.length > max || /[\x00-\x1f\x7f]/.test(value)) throw new Error(`${label} fehlt oder enthält ungültige Zeichen.`);
   return value.trim();
 };
+export function absoluteLocalPath(value,windows=process.platform==='win32') {
+  if (typeof value!=='string' || value.includes('\0') || value.includes('://') || /^[\\/]{2}/.test(value)) return false;
+  return /^[a-zA-Z]:[\\/]/.test(value) || (!windows && value.startsWith('/'));
+}
 export function validateProfile(raw) {
   if (!raw || typeof raw !== 'object' || raw.version !== 1) throw new Error('Unbekannte Profilversion; unterstützt wird Version 1.');
   const allowed=['version','id','name','host','port','username','protocol','auth','keyPath','agentPath','localPath','remotePath','favorite'];
@@ -14,16 +18,16 @@ export function validateProfile(raw) {
   const protocol=raw.protocol ?? 'sftp'; if (!['sftp','scp'].includes(protocol)) throw new Error('Protokoll muss SFTP oder SCP sein.');
   const auth=raw.auth ?? 'password'; if (!['password','key','agent','interactive'].includes(auth)) throw new Error('Unbekannte Anmeldung.');
   const pathText=(value,label) => {text(value,label,4096);return value;};
-  const absolute=value => /^(\/|[a-zA-Z]:[\\/])/.test(value) && !value.includes('://');
+
   const keyPath=raw.keyPath ? pathText(raw.keyPath,'Schlüsselpfad') : '';
-  if (keyPath && !absolute(keyPath)) throw new Error('Schlüsselpfad muss lokal und absolut sein.');
+  if (keyPath && !absoluteLocalPath(keyPath)) throw new Error('Schlüsselpfad muss lokal und absolut sein.');
   const agentPath=raw.agentPath ? text(raw.agentPath,'Agent-Pfad') : '';
   if (auth === 'key' && !keyPath) throw new Error('Für Schlüsselanmeldung fehlt der lokale Schlüsselpfad.');
   if (auth === 'agent' && !agentPath) throw new Error('Für Agent-Anmeldung fehlt der explizite Agent-Pfad.');
   const remotePath=raw.remotePath ? pathText(raw.remotePath,'Remote-Startordner') : '/';
   if (!remotePath.startsWith('/')) throw new Error('Remote-Startordner muss ein absoluter POSIX-Pfad sein.');
   const localPath=raw.localPath ? pathText(raw.localPath,'Lokaler Startordner') : '';
-  if (localPath && !absolute(localPath)) throw new Error('Lokaler Startordner muss ein absoluter lokaler Pfad sein.');
+  if (localPath && !absoluteLocalPath(localPath)) throw new Error('Lokaler Startordner muss ein absoluter lokaler Pfad sein.');
   return {version:1,id,name:text(raw.name,'Profilname',100),host,port,username:text(raw.username,'Benutzer',100),protocol,auth,keyPath,agentPath,localPath,remotePath,favorite:raw.favorite === true};
 }
 export const secretReference = (id,kind) => `filetandem.profile.${id}.${kind}`;

@@ -37,6 +37,7 @@ export function registerBrowser(context,profileUI) {
   const annotate=(state,policy)=>{let cached=annotations.get(state.entries);if(!cached || cached.signature!==policy.signature) {cached={signature:policy.signature,entries:state.entries.map(entry=>({...entry,excluded:policy.excludes(entry.path,entry.kind),backup:isBackupPath(entry.path)}))};annotations.set(state.entries,cached);}return {...state,entries:cached.entries};};
   const favorites=pathFavorites(context.globalState);
   const files=new LocalFiles();let handshakes=0,diagnostics=false;const views=new Set();
+  context.subscriptions.push({dispose(){for (const view of views) view.panel.dispose();}});
   profileUI.command('filetandem.copySelection',() => {
     profileUI.guard();if (!vscode.workspace.getConfiguration('filetandem').get('commanderKeys')) return;
     const view=[...views].find(v => v.panel.active);
@@ -187,6 +188,7 @@ ${currentFilePolicy().backupRemoteDeletes ? t('Removed remote files are renamed 
         const adapter=isLocal ? {
           stat:path => files.stat(vscode.Uri.file(localPath(path))),
           mkdir:path => files.mkdir(path),
+          renameCase:(source,target)=>files.renameCase(source,target),
           chmod:(path,mode) => files.chmod(path,mode),
           rename:(source,target) => vscode.workspace.fs.rename(vscode.Uri.file(localPath(source)),vscode.Uri.file(localPath(target)),{overwrite:false}),
         } : await service();
@@ -251,7 +253,17 @@ Permissions: ${info.mode.toString(8).padStart(3,'0')}${info.kind === 'symlink' ?
         else if (message.type === 'ready') {handshakes++;publishSubmissions(submissions.snapshot());await Promise.all([local.refresh(),...(!profile || profileUI.sessions.snapshot(profile.id).state === 'connected' ? [remote.refresh()] : [])]);publish();}
         else if (message.type === 'pathFavorite') {await favorites.set(message.side,profile?.id,message.path,message.favorite);for (const view of views) view.publish();}
         else if (message.type === 'connect') {
-          const chosen=await profileUI.choose();if (chosen && alive) {await profileUI.connect(chosen);if (!alive) return;profile=chosen;publishSubmissions(submissions.snapshot());remoteFiles?.close();remoteTransport=undefined;opening=undefined;remote.history=[chosen.remotePath];remote.index=0;await remote.navigate(chosen.remotePath,{history:false});}
+          const ensureIdle=()=>{
+            if (busy || syncing || startingAuto || engine.autoUploads.has(profile?.id)) throw new Error("A folder operation is already in progress.");
+          };
+          ensureIdle();
+          const chosen=await profileUI.choose();
+          if (chosen && alive) {
+            ensureIdle();
+            await profileUI.connect(chosen);
+            if (!alive) return;
+            ensureIdle();
+            profile=chosen;publishSubmissions(submissions.snapshot());remoteFiles?.close();remoteTransport=undefined;opening=undefined;remote.history=[chosen.remotePath];remote.index=0;await remote.navigate(chosen.remotePath,{history:false});}
         } else if (message.type==='renderProof') {view.renderProof={rows:message.rows,height:message.height,rowHeight:message.rowHeight,scrollHeight:message.scrollHeight,theme:message.theme,focusColor:message.focusColor};}
         else if (message.type === 'newSession') {open(profile);}
         else if (message.type === 'disconnect') {if (profile) await profileUI.disconnect(profile);}
@@ -294,7 +306,7 @@ Permissions: ${info.mode.toString(8).padStart(3,'0')}${info.kind === 'symlink' ?
     panel.onDidDispose(() => {profileUI.transfers.autoUpload.stop(profile?.id,sessionId);alive=false;submissions.dispose();transferRefresh.dispose();views.delete(view);changes.dispose();configuration.dispose();transferChanges.dispose();receive.dispose();local.invalidate();remote.invalidate();remoteFiles?.close();});
     const script=panel.webview.asWebviewUri(vscode.Uri.joinPath(assets,'webview.js'));const style=panel.webview.asWebviewUri(vscode.Uri.joinPath(assets,'webview.css'));const nonce=randomBytes(24).toString('base64');
     panel.webview.html=`<!DOCTYPE html><html lang="${language()}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="filetandem-session" content="${sessionId}"><meta name="filetandem-mode" content="browser"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${panel.webview.cspSource}; font-src ${panel.webview.cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${style}"></head><body><div id="root"></div><script nonce="${nonce}" src="${script}"></script></body></html>`;
-    context.subscriptions.push(panel);return panel;
+    return panel;
   };
   profileUI.open=profile => open(profile);
   profileUI.command('filetandem.openManager',() => open());

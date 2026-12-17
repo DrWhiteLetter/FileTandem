@@ -5,7 +5,7 @@ import { Profiles } from '../application/profiles.js';
 import { requireDesktopAccess } from '../application/access-policy.js';
 import { executionLocation } from './local-proof.js';
 export function registerProfiles(context) {
-  const profiles=new Profiles(context.globalState);
+  const profiles=new Profiles(context.globalState,context.secrets);
   const changed=new vscode.EventEmitter(); context.subscriptions.push(changed);
   const guard=() => requireDesktopAccess(executionLocation(context),vscode.workspace.isTrusted);
   const choose=async () => { const item=await vscode.window.showQuickPick(profiles.list().map(profile => ({label:profile.name,description:`${profile.username}@${profile.host}:${profile.port}`,profile})),{title:"FileTandem: Select profile"}); return item?.profile; };

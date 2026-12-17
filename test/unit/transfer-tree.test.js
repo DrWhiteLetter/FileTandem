@@ -18,3 +18,10 @@ test('discovery reuses listed file metadata but rechecks directories before foll
  const nodes=[];for await(const node of discoverTree(source,'/root'))nodes.push(node);
  assert.deepEqual(stats,['/root','/root/swapped']);assert.equal(nodes[1].kind,'file');assert.equal(nodes[2].kind,'symlink');
 });
+
+test('unsafe and duplicate segments are rejected before creating a descendant',async()=>{
+  for (const names of [['..\\escape'],[''],['a','a']]) {
+    const source={stat:async()=>({kind:'directory'}),listNoFollow:async()=>({entries:names.map(name=>({name,path:'/root/'+name,kind:'file'}))})};
+    await assert.rejects(Array.fromAsync(discoverTree(source,'/root')),/Name/);
+  }
+});

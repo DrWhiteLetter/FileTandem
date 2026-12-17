@@ -110,7 +110,11 @@ export class HostKeyStore {
         throw new HostKeyError('HOST_KEY_REJECTED', `Unbekannter Host-Key für ${identity.label} wurde nicht bestätigt.`);
       }
       checkActive(signal);
-      await this.#storage.write(identity.id, { version: 1, host: identity.host, port: identity.port, ...key });
+      const current=await this.#storage.read(identity.id);
+      checkActive(signal);
+      const record={version:1,host:identity.host,port:identity.port,...key};
+      if (current && JSON.stringify(current)!==JSON.stringify(record)) throw new HostKeyError('TRUST_RECORD_CHANGED','Host-Key-Speicher wurde zwischenzeitlich geändert. Bitte erneut verbinden.');
+      if (!current) await this.#storage.write(identity.id,record);
       checkActive(signal);
       return key;
     });

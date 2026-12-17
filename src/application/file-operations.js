@@ -8,5 +8,8 @@ export async function createFolder(service,parent,name,{windows=false,join}) {
 }
 export async function renameEntry(service,path,parent,name,{windows=false,join}) {
   const target=join(parent,fileName(name,windows));if (target === path) return path;
-  await requireNewTarget(service,target);await service.rename(path,target);return target;
+  if (service.renameCase && path.toLowerCase()===target.toLowerCase() && await service.renameCase(path,target)) return target;
+  await requireNewTarget(service,target);
+  await service.rename(path,target);
+  return target;
 }

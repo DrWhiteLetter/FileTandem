@@ -6,15 +6,18 @@
 
 [English](README.md) · **Deutsche Anleitung**
 
-**Stabil 1.0.6 · Beta 1.0.13** · SFTP- und SCP-Dateimanager für VS Code Desktop · MIT-Lizenz
+**Stabil 1.0.6 · Beta 1.0.15** · SFTP- und SCP-Dateimanager für VS Code Desktop · MIT-Lizenz
 
 Lokale Dateien und Serverdateien nebeneinander – direkt in Visual Studio Code. Mit FileTandem verwaltest du Dateien über **SFTP und SCP**, überträgst ganze Ordner und bearbeitest Remote-Dateien im Editor.
 
 **[Im Marketplace installieren](https://marketplace.visualstudio.com/items?itemName=RootShellForge.filetandem)** · [Änderungen](CHANGELOG.md) · [Fehler melden](https://github.com/DrWhiteLetter/FileTandem/issues)
 
-**[FileTandem 1.0.13 Beta herunterladen](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.13)**
+**[FileTandem 1.0.15 Beta herunterladen](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.15)**
 
-Beim Startabgleich zeigt FileTandem die aktuelle Phase und die Zahl der geprüften Einträge an. Über SFTP prüft es bis zu sechs Einträge parallel. Die Bestätigung für einen Transfer verschwindet bei Abschluss, spätestens nach fünf Sekunden. Erledigte und übersprungene Einträge verschwinden automatisch aus der Liste.
+- FileTandem bindet gespeicherte Passwörter und Passphrasen an das Verbindungsziel und den Benutzer. Bitte gib bisher gespeicherte Zugangsdaten beim nächsten Verbinden erneut ein und speichere sie bei Bedarf wieder.
+- Der SFTP-Editor prüft zuerst Größe und Änderungszeit. Bei unveränderten Metadaten vergleicht er den Inhalt beim ersten Prüfintervall nach einer Minute.
+- Downloads prüfen Dateinamen und lokale Zielpfade strenger. UNC- und Windows-Gerätepfade werden abgelehnt.
+- Die Warteschlange räumt alte Einträge auf und schützt Teildateien während einer Fortsetzung. Abbrüche beim Startabgleich und bei SCP-Transfers werden zuverlässiger verarbeitet.
 
 ![FileTandem 1.0.13 Beta zeigt 842 geprüfte Remote-Einträge beim Startabgleich.](media/initial-sync-1.0.13-de.png)
 

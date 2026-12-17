@@ -20,3 +20,12 @@ test('VS Code defaults agree with the backend exclusion and backup policy',async
  assert.equal(props['filetandem.backupRemoteDeletes'].default,filePolicy().backupRemoteDeletes);
  assert.equal(filePolicy().excludes('/site/.env.production'),true);
 });
+
+test('wildcards include line breaks and repeated stars do not backtrack recursively',()=>{
+  assert.equal(filePolicy().excludes('/root/.env.example\n'),true);
+  assert.equal(filePolicy().excludes('/root/.FileTandem-test.PART'),true);
+  assert.equal(isBackupPath('/root/old.bak/'),true);
+  const policy=filePolicy({excludedNames:['*a'.repeat(100)+'b','a?b']});
+  assert.equal(policy.excludes('a'.repeat(250)),false);
+  assert.equal(policy.excludes('a\nb'),true);
+});

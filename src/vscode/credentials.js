@@ -1,7 +1,7 @@
 import { vscode,t } from './localized-vscode.js';
 import ssh2 from 'ssh2';
 import { readFile,stat } from 'node:fs/promises';
-import { isAbsolute } from 'node:path';
+import { localPath } from '../adapters/local/files.js';
 import { credentialsFor,forgetCredentials } from '../application/credentials.js';
 /** Native inputs respect server echo flags; answers are never persisted or logged. */
 async function keyboardPrompt(profile,request) {
@@ -19,7 +19,7 @@ export function credentialProvider(context,profileUI) {
   const provider=(profile,signal) => credentialsFor(profile,{
     secrets:context.secrets,signal,keyboardPrompt,
     readKey:async path => {
-      if (!isAbsolute(path)) throw new Error("The key path must be local and absolute.");
+      path=localPath(path);
       const info=await stat(path); if (!info.isFile() || info.size > 1024*1024) throw new Error("Invalid or oversized key file.");
       return readFile(path);
     },

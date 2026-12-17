@@ -6,7 +6,7 @@ const {tmpdir}=require('node:os');
 exports.run=async()=>{
  const {registerImagePreviews}=require('../../out/image-preview-service.cjs');
  const folder=await mkdtemp(join(tmpdir(),'filetandem-image-test-'));
- const context={subscriptions:[]};
+ const context={subscriptions:[],globalStorageUri:vscode.Uri.file(folder)};
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
  const jobs=[];
  const ui={guard(){},sessions:{transport:()=>({})},transfers:{changed:{event:()=>({dispose(){}})},engine:{queue:{list:()=>jobs},submit:async(_p,_d,_s,target)=>{const file=join(target,'image.png');await writeFile(file,png);jobs.push({id:String(jobs.length),state:'completed',finalTarget:file});return {ids:[jobs.at(-1).id]};}}}};

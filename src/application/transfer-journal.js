@@ -1,3 +1,4 @@
+import { compactHistory } from '../domain/transfer-job.js';
 import { localPath } from '../adapters/local/files.js';import { remotePath } from '../adapters/sftp/files.js';
 import { mkdir,readFile,open,rename,unlink } from 'node:fs/promises';
 import { createHmac,timingSafeEqual } from 'node:crypto';
@@ -27,8 +28,15 @@ export function journalJob(raw) {
   return {...raw,state:['queued','running'].includes(raw.state) ? 'interrupted':raw.state};
 }
 export class TransferJournal {
-  constructor(path,onError=() => {}) {this.disabled=false;this.ready=Promise.resolve();this.key=undefined;this.path=path;this.onError=onError;this.pending=[];this.tail=Promise.resolve();this.timer=undefined;}
-  async load() {
+  constructor(path,onError=() => {}) {this.disabled=false;this.ready=Promise.resolve();this.key=undefined;this.path=path;this.onError=onError;this.pending=undefined;this.tail=Promise.resolve();this.timer=undefined;}
+  load() {
+    this.pending=undefined;
+    this.loading=true;
+    const result=this.tail.then(()=>this.#read());
+    this.tail=result.finally(()=>{this.loading=false;});
+    return this.tail;
+  }
+  async #read() {
     await this.ready;if (this.disabled) return [];
     try {
       const data=await readFile(this.path);if (data.length > 32*1024*1024) throw new Error('Journal zu groß.');const value=JSON.parse(data);
@@ -39,13 +47,26 @@ export class TransferJournal {
     } catch(error) {if (error.code === 'ENOENT') return [];await rename(this.path,this.path+'.corrupt-'+randomUUID()).catch(() => {});this.onError('Transferjournal konnte nicht gelesen werden; Sicherung behalten, keine Transfers automatisch gestartet.');return [];}
   }
   // Queue snapshots are immutable; project persisted fields only at the write boundary.
-  update(jobs) {this.pending=jobs;if (!this.timer) this.timer=setTimeout(() => {this.timer=undefined;void this.flush();},250);}
+  update(jobs) {if (this.loading) return;this.pending=jobs;if (!this.timer) this.timer=setTimeout(() => {this.timer=undefined;void this.flush();},250);}
   flush() {
     clearTimeout(this.timer);this.timer=undefined;const jobs=this.pending;
+    if (!jobs) return this.tail;
     this.tail=this.tail.then(async () => {
       await this.ready;if (this.disabled) return;const temporary=this.path+'.tmp-'+randomUUID();
       try {
-        if (jobs.length > 10000) throw new Error('Journalgrenze überschritten.');const payload={version:1,jobs:jobs.map(job => Object.fromEntries(fields.filter(k => job[k] !== undefined).map(k => [k,job[k]])))};const data=JSON.stringify({...payload,...(this.key ? {mac:createHmac('sha256',this.key).update(JSON.stringify(payload)).digest('hex')}:{})});if (Buffer.byteLength(data) > 32*1024*1024) throw new Error('Journalgrenze überschritten.');
+        const encode=entries=>{
+          const payload={version:1,jobs:entries.map(job=>Object.fromEntries(fields.filter(key=>job[key]!==undefined).map(key=>[key,job[key]])))};
+          if (this.key) payload.mac=createHmac('sha256',this.key).update(JSON.stringify(payload)).digest('hex');
+          return JSON.stringify(payload);
+        };
+        let entries=jobs.length>10000 ? compactHistory(jobs,{pressure:true}) : jobs;
+        if (entries.length>10000) throw new Error('Journalgrenze überschritten.');
+        let data=encode(entries);
+        if (Buffer.byteLength(data)>32*1024*1024) {
+          entries=compactHistory(entries,{pressure:true});
+          data=encode(entries);
+          if (Buffer.byteLength(data)>32*1024*1024) throw new Error('Journalgrenze überschritten.');
+        }
         await mkdir(dirname(this.path),{recursive:true});const file=await open(temporary,'wx',0o600);try {await file.writeFile(data);await file.sync();} finally {await file.close();}await rename(temporary,this.path);
       } catch {await unlink(temporary).catch(() => {});this.onError('Transferjournal konnte nicht gesichert werden (maximal 10.000 Aufträge / 32 MiB).');}
     });return this.tail;

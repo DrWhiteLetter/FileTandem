@@ -5,7 +5,7 @@ import { realpath,lstat } from 'node:fs/promises';
 import { relative,isAbsolute,posix,resolve } from 'node:path';
 import { AutoUpload,scanUploadSource } from './auto-upload.js';
 import { localTarget } from '../adapters/local/transfer-target.js';
-import { LocalFiles } from '../adapters/local/files.js';
+import { LocalFiles,localPath } from '../adapters/local/files.js';
 import { openRemoteFiles,targetFor } from './remote-files.js';
 import { profileIdentity } from './transfer-resume.js';
 import { targetSnapshot,snapshotEqual } from './transfer-file.js';
@@ -22,7 +22,7 @@ export class AutoUploadService {
     const profile=this.profiles.get(profileId),identity=profileIdentity(profile),transport=this.sessions.transport(profileId);
     const policy=this.getPolicy();
     if(policy.excludes(localRoot,'directory') || policy.excludes(remoteRoot,'directory')) throw new Error('Selected folder is excluded by FileTandem settings.');
-    const requestedLocalRoot=localRoot;localRoot=await realpath(localRoot);remoteRoot=posix.normalize(remoteRoot);
+    const requestedLocalRoot=localPath(localRoot);localRoot=await realpath(requestedLocalRoot);remoteRoot=posix.normalize(remoteRoot).replace(/\/$/,'') || '/';
     if(policy.excludes(localRoot,'directory') || policy.excludes(remoteRoot,'directory')) throw new Error('Selected folder is excluded by FileTandem settings.');
     if (!remoteRoot.startsWith('/') || remoteRoot==='/' || remoteRoot.includes('\0')) throw new Error('Für die Spiegelung einen Remote-Unterordner auswählen.');
     const local=new LocalFiles();let remote;
@@ -68,9 +68,26 @@ export class AutoUploadService {
             // Inspect every existing local parent as well: a missing child below a link is not a deletion.
             const rel=relative(localRoot,source);let path=localRoot;
             for (const part of rel.split(process.platform==='win32' ? '\\':'/')) {
-              path=resolve(path,part);
-              try {const info=await lstat(path);if (info.isSymbolicLink()) throw new Error('Lokaler Pfad wurde umgeleitet.');if (path===source) throw new Error('Lokaler Eintrag ist wieder vorhanden; Überwachung beendet.');}
-              catch(error) {if (error.code==='ENOENT' || error.code==='ENOTDIR') break;throw error;}
+              const parent=path;
+              path=resolve(parent,part);
+              try {
+                const info=await lstat(path);
+                if (info.isSymbolicLink()) throw new Error('Lokaler Pfad wurde umgeleitet.');
+                if (path===source) {
+                  // Only inspect spelling if the supposedly deleted path still resolves.
+                  if (process.platform==='darwin' || process.platform==='win32') {
+                    const actual=await realpath(path);
+                    const relActual=relative(localRoot,actual);
+                    if (relActual!==rel && relActual.toLowerCase()===rel.toLowerCase()) {
+                      break;
+                    }
+                  }
+                  throw new Error('Lokaler Eintrag ist wieder vorhanden; Überwachung beendet.');
+                }
+              } catch (error) {
+                if (error.code==='ENOENT' || error.code==='ENOTDIR') break;
+                throw error;
+              }
             }
           }
           await ensureParents(target);permission.validate();
@@ -94,7 +111,8 @@ export class AutoUploadService {
       await ensureParents(posix.join(target,'.filetandem-check'),true);permission.validate();
       permission.expected.set(target,{info:await remote.stat(target)});this.onChange();
     };
-    const monitor=new AutoUpload({localRoot,remoteRoot,scan,validate:permission.validate,onChange:this.onChange,remove:(source,target,_relative,kind) => remove(source,target,kind),mkdir,onStop:() => {this.engine.endAutoUpload(profileId,permission);remote?.close();},upload:async (source,target) => {
+    const initial=new AbortController();
+    const monitor=new AutoUpload({localRoot,remoteRoot,scan,validate:permission.validate,onChange:this.onChange,remove:(source,target,_relative,kind) => remove(source,target,kind),mkdir,onStop:() => {initial.abort();this.engine.endAutoUpload(profileId,permission);remote?.close();},upload:async (source,target) => {
       permission.validate();await ensureParents(target,true);permission.validate();
       const {ids}=await this.engine.submit(profileId,'upload',[source],posix.dirname(target),{automatic:permission});
       let jobs;
@@ -125,7 +143,7 @@ export class AutoUploadService {
       report('local',0);
       const baseline=await scan();
       report('remote',0);
-      remote=await this.openFiles(transport,profile.protocol);
+      remote=await this.openFiles(transport,profile.protocol,{signal:initial.signal});
       if (monitor.stopped) {remote.close();throw new Error('Überwachung wurde beendet.');}
       await ensureParents(posix.join(remoteRoot,'.filetandem-check'));
 
@@ -137,10 +155,11 @@ export class AutoUploadService {
         permission.validate();
         const info=await remote.stat(path);
         if (path!==remoteRoot && policy.excludes(path,info.kind)) return;
+        initial.signal.throwIfAborted();
         permission.validate();
         const expected={info};
         if (info.kind==='file') {
-          expected.hash=await this.remoteTarget(remote).hash(path,undefined,Infinity,info.size);
+          expected.hash=await this.remoteTarget(remote).hash(path,initial.signal,Infinity,info.size);
         } else if (info.kind==='directory') {
           const list=await remote.listNoFollow(path);
           for (const entry of list.entries) {
@@ -154,9 +173,13 @@ export class AutoUploadService {
       };
       for (let index=0;index<pending.length;) {
         const batch=pending.slice(index,index+parallel);
-        const results=await Promise.allSettled(batch.map(read));
-        const failed=results.find(result=>result.status==='rejected');
-        if (failed) throw failed.reason;
+        const tasks=batch.map(read);
+        try {await Promise.all(tasks);}
+        catch (error) {
+          initial.abort(error);
+          await Promise.allSettled(tasks);
+          throw error;
+        }
         index+=batch.length;
       }
       permission.validate();

@@ -1,9 +1,10 @@
-import { readdir,lstat,stat,readlink,mkdir,open } from 'node:fs/promises';
+import { absoluteLocalPath } from '../../domain/profile.js';
+import { readdir,lstat,stat,readlink,mkdir,open,rename } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { isAbsolute,resolve,join,dirname,basename } from 'node:path';
 import { homedir } from 'node:os';
 export function localPath(value) {
-  if (typeof value !== 'string' || !value || value.includes('\0') || value.includes('://') || !isAbsolute(value)) throw new Error('Bitte einen absoluten lokalen Dateipfad eingeben; Remote-URIs sind keine lokalen Pfade.');
+  if (!absoluteLocalPath(value) || !isAbsolute(value)) throw new Error('Bitte einen absoluten lokalen Dateipfad eingeben; Remote-URIs sind keine lokalen Pfade.');
   return resolve(value);
 }
 export function localFileUri(uri) {
@@ -16,8 +17,8 @@ export function localEntry(path,info,target='') {
   return {id:path,name:basename(path),path,kind:info.isSymbolicLink() ? 'symlink':info.isDirectory() ? 'directory':info.isFile() ? 'file':'other',size:info.size,modified:info.mtimeMs,mode:info.mode & 0o777,linkTarget:target};
 }
 export class LocalFiles {
-  async list(uri) {
-    const path=localFileUri(uri); const info=await stat(path); if (!info.isDirectory()) throw Object.assign(new Error('Pfad ist kein Ordner.'),{code:'ENOTDIR'});
+  async list(uri,{follow=true}={}) {
+    const path=localFileUri(uri); const info=await (follow ? stat:lstat)(path); if (!info.isDirectory()) throw Object.assign(new Error('Pfad ist kein Ordner.'),{code:'ENOTDIR'});
     const names=await readdir(path); if (names.length > 10000) throw new Error('Ordner enthält mehr als 10.000 Einträge; Anzeige vorerst begrenzt.');
     const entries=[]; let next=0;
     await Promise.all(Array.from({length:Math.min(16,names.length)},async () => {
@@ -28,7 +29,21 @@ export class LocalFiles {
     }));
     return {path,entries};
   }
-  async listNoFollow(path) {const uri={scheme:'file',fsPath:localPath(path)};if ((await this.stat(uri)).kind !== 'directory') throw new Error('Ordner wurde ersetzt.');return this.list(uri);}
+  listNoFollow(path) {return this.list({scheme:'file',fsPath:path},{follow:false});}
+  async renameCase(source,target) {
+    source=localPath(source);
+    target=localPath(target);
+    if (dirname(source)!==dirname(target) || source.toLowerCase()!==target.toLowerCase()) throw new Error('Invalid case-only rename.');
+    const original=await lstat(source);
+    let other;
+    try {other=await lstat(target);}
+    catch (error) {if (error.code==='ENOENT') return false;throw error;}
+    if (original.dev!==other.dev || original.ino!==other.ino) return false;
+    const names=await readdir(dirname(source));
+    if (!names.includes(basename(source)) || names.includes(basename(target))) throw Object.assign(new Error('Ziel existiert bereits; es wird nichts überschrieben.'),{code:'EEXIST'});
+    await rename(source,target);
+    return true;
+  }
   mkdir(path) {return mkdir(localPath(path));}
   async chmod(path,mode) {
     if (process.platform === 'win32') throw new Error('POSIX-Rechte werden unter Windows nicht unterstützt.');

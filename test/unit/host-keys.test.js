@@ -194,3 +194,12 @@ test('real SSH handshake blocks authentication until changed key is approved',as
   }});
   try {assert.equal(authenticated,1);}finally {await session.close();}
 });
+
+test('a late first-use decision cannot overwrite another window’s pin',async()=>{
+  const {trust,records}=memory();
+  await assert.rejects(trust.verify(endpoint,raw,async()=>{
+    records.set(endpoint.id,{version:1,host:endpoint.host,port:endpoint.port,...describeHostKey(other)});
+    return true;
+  }),{code:'TRUST_RECORD_CHANGED'});
+  assert.equal(records.get(endpoint.id).key,describeHostKey(other).key);
+});

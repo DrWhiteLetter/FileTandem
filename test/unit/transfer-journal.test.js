@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import { mkdtemp,readFile,writeFile,readdir,rm } from 'node:fs/promises';import { tmpdir } from 'node:os';import { join } from 'node:path';
 import { TransferJournal } from '../../src/application/transfer-journal.js';import { TransferQueue } from '../../src/application/transfer-queue.js';
-const job={id:'job',batchId:'batch',profileId:'profile',server:'host:22',direction:'upload',source:'/source',target:'/target',lockKey:'remote:host:22:/target',kind:'file',state:'running',bytes:5,rate:10,started:100,error:'',metadata:{mode:420,modified:123}};
+const job={id:'job',batchId:'batch',profileId:'profile',server:'host:22',direction:'upload',source:join(tmpdir(),'source'),target:'/target',lockKey:'remote:host:22:/target',kind:'file',state:'running',bytes:5,rate:10,started:100,error:'',metadata:{mode:420,modified:123}};
 test('atomic journal projects metadata and restores interrupted jobs without automatic execution',async () => {
  const directory=await mkdtemp(join(tmpdir(),'filetandem-journal-'));try {
  const path=join(directory,'journal.json'),journal=new TransferJournal(path);journal.update([{...job,password:'never-persist',privateKey:'never-persist'}]);await journal.flush();
@@ -35,4 +35,22 @@ test('ownership metadata survives journal reload for safe resume checks',async t
  const attempt={id:'attempt',part:'/part',target:'/target',source:'/source',protocol:'sftp',identity:'a'.repeat(64),sourceInfo:info,sourceHash:'b'.repeat(64),before:{...info,uid:0}};
  journal.update([{...job,attempt}]);await journal.flush();
  const restored=await journal.load();assert.equal(restored.length,1);assert.equal(restored[0].attempt.before.uid,0);assert.equal(restored[0].attempt.sourceInfo.gid,1001);
+});
+
+test('early queue updates cannot overwrite a journal while its key is loading',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'filetandem-load-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const path=join(dir,'journal.json');
+  const original=JSON.stringify({version:1,jobs:[job]});
+  await writeFile(path,original);
+  const journal=new TransferJournal(path);
+  const key=Promise.withResolvers();
+  journal.ready=key.promise;
+  const loading=journal.load();
+  journal.update([]);
+  const flush=journal.flush();
+  key.resolve();
+  assert.equal((await loading)[0].id,job.id);
+  await flush;
+  assert.equal(await readFile(path,'utf8'),original);
 });

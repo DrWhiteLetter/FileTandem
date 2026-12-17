@@ -10,11 +10,14 @@ Transfer folders over SFTP/SCP, compare changes and edit remote files without le
 
 **[Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=RootShellForge.filetandem)** · [Deutsche Anleitung](README.de.md) · [Changes](CHANGELOG.md) · [Report an issue](https://github.com/DrWhiteLetter/FileTandem/issues)
 
-Free and open source · MIT licence · English and German interface · Stable 1.0.6 · Beta 1.0.13
+Free and open source · MIT licence · English and German interface · Stable 1.0.6 · Beta 1.0.15
 
-**[Download FileTandem 1.0.13 Beta](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.13)**
+**[Download FileTandem 1.0.15 Beta](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.15)**
 
-During initial sync, FileTandem shows the current phase and entry count. It checks up to six entries in parallel over SFTP. Queue confirmations clear when the transfer finishes or after five seconds, whichever comes first. Completed and skipped entries leave the list automatically.
+- FileTandem now ties saved passwords and passphrases to the connection target and user. Please re-enter previously saved credentials on your next connection and save them again if needed.
+- The SFTP editor checks size and modification time first. When both stay unchanged, it verifies the contents on the first poll after a minute.
+- Downloads validate filenames and local destinations more strictly. UNC and Windows device paths are rejected.
+- The queue clears old history and protects partial files during resume. Initial sync and SCP transfers handle interruptions more reliably.
 
 ![FileTandem 1.0.13 Beta shows 842 remote entries checked during initial sync.](media/initial-sync-1.0.13-en.png)
 

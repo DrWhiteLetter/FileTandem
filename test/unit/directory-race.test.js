@@ -45,3 +45,20 @@ test('background refresh leaves the current folder ready to receive transfers',a
   await navigation;
   assert.equal(browser.state.path,'/elsewhere');
 });
+
+test('stale history navigation and background refresh preserve the current failure',async()=>{
+  const pending=Promise.withResolvers();
+  const browser=new DirectoryBrowser({start:'/',list:async path=>{
+    if (path==='/') return pending.promise;
+    if (path==='/bad') throw new Error('failed');
+    return {path,entries:[]};
+  }});
+  await browser.navigate('/ok');
+  const back=browser.back();
+  await browser.navigate('/bad');
+  pending.resolve({path:'/',entries:[]});
+  await back;
+  await browser.refreshIfCurrent('/ok',()=>true);
+  assert.equal(browser.index,1);
+  assert.equal(browser.state.status,'error');
+});

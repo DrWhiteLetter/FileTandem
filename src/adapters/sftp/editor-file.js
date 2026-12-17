@@ -61,6 +61,6 @@ export async function openEditorFile(session,path,{closeSession=true,allowCreate
         } finally {if (handle) await call('close',handle).catch(() => {});await call('unlink',temporary).catch(() => {});}
       });queue=operation.catch(() => {});return operation;
     },
-    async close() {closed=true;channel.close();await queue;if (closeSession) await session.close();},
+    async close() {closed=true;await queue;channel.close();if (closeSession) await session.close();},
   };
 }

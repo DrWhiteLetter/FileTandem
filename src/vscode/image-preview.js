@@ -1,6 +1,5 @@
 import { registerFileOpeningProgress } from './file-opening-progress.js';
-import { mkdtemp,rm,chmod,stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir,mkdtemp,rm,chmod,stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const IMAGE_PREVIEW_LIMIT=10*1024*1024;
@@ -24,7 +23,9 @@ export function registerImagePreviews(context,ui,{vscode,openRemoteFiles,t=value
       ui.guard();if (disposed) throw new Error('Image preview closed.');
       const files=await openRemoteFiles(ui.sessions.transport(profile.id),profile.protocol);
       try {const info=await files.stat(path);if (info.kind!=='file') throw new Error('Select a regular file.');if (info.size>IMAGE_PREVIEW_LIMIT) {if (await vscode.window.showInformationMessage('Image preview limit: 10 MiB. Download this file.','Download')==='Download') return download();return;}} finally {files.close();}
-      const folder=await mkdtemp(join(tmpdir(),'filetandem-preview-'));
+      const storage=context.globalStorageUri.fsPath;
+      await mkdir(storage,{recursive:true,mode:0o700});
+      const folder=await mkdtemp(join(storage,'filetandem-preview-'));
       try {
         const batch=await ui.transfers.engine.submit(profile.id,'download',[path],folder);
         const job=await new Promise((resolve,reject)=>{
@@ -32,7 +33,7 @@ export function registerImagePreviews(context,ui,{vscode,openRemoteFiles,t=value
         });
         if (disposed) throw new Error('Image preview closed.');ui.guard();
         if ((await stat(job.finalTarget)).size>IMAGE_PREVIEW_LIMIT) throw new Error('Image preview limit: 10 MiB. Download this file.');
-        await chmod(job.finalTarget,0o400);
+        if (process.platform!=='win32') await chmod(job.finalTarget,0o400);
         const uri=vscode.Uri.file(job.finalTarget);
         // Register after opening: tab events during opening must not remove the file.
         await vscode.commands.executeCommand('vscode.openWith',uri,'imagePreview.previewEditor');

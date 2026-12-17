@@ -3,12 +3,12 @@ export class DirectoryBrowser {
   #generation=0;
   #pending;
   constructor({list,parent,start,onChange=() => {}}) {this.list=list;this.parentPath=parent;this.state={path:start,entries:[],status:'idle',error:''};this.history=[start];this.index=0;this.onChange=onChange;}
-  navigate(path,{history=true,background=false}={}) {
-    const pending=this.#navigate(path,history,background);
+  navigate(path,{history=true,background=false,index}={}) {
+    const pending=this.#navigate(path,history,background,index);
     this.#pending=pending;
     return pending.finally(()=>{if (this.#pending===pending) this.#pending=undefined;});
   }
-  async #navigate(path,history,background) {
+  async #navigate(path,history,background,index) {
     const generation=++this.#generation;
     if (!background || this.state.status!=='ready' || this.state.path!==path) {
       this.state={...this.state,status:'loading',error:''};
@@ -17,6 +17,7 @@ export class DirectoryBrowser {
     try {
       const result=await this.list(path);
       if (generation !== this.#generation) return;
+      if (index!==undefined) this.index=index;
       if (history && this.state.path !== result.path) {this.history=this.history.slice(0,this.index+1);this.history.push(result.path);this.index=this.history.length-1;}
       this.state={path:result.path,entries:result.entries,status:'ready',error:''}; this.onChange(this.state);
     } catch(error) {if (generation !== this.#generation) return;
@@ -27,10 +28,16 @@ export class DirectoryBrowser {
   refresh({background=false}={}) {return this.navigate(this.state.path,{history:false,background});}
   async refreshIfCurrent(path,allowed,options) {
     while (this.#pending && allowed()) await this.#pending;
-    if (allowed() && this.state.path===path) await this.refresh(options);
+    if (allowed() && this.state.status==='ready' && this.state.path===path) await this.refresh(options);
   }
   up() {return this.navigate(this.parentPath(this.state.path));}
-  async back() {if (this.index > 0) {const previous=this.index;this.index--; await this.navigate(this.history[this.index],{history:false});if (this.state.status === 'error') this.index=previous;}}
-  async forward() {if (this.index+1 < this.history.length) {const previous=this.index;this.index++;await this.navigate(this.history[this.index],{history:false});if (this.state.status === 'error') this.index=previous;}}
+  async back() {
+    const index=this.index-1;
+    if (index>=0) await this.navigate(this.history[index],{history:false,index});
+  }
+  async forward() {
+    const index=this.index+1;
+    if (index<this.history.length) await this.navigate(this.history[index],{history:false,index});
+  }
   invalidate() {this.#generation++;this.state={...this.state,entries:[],status:'disconnected',error:''};this.onChange(this.state);}
 }

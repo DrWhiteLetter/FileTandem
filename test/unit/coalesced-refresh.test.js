@@ -22,3 +22,21 @@ test('closing during the batching window cancels the timer',t => {
   const refresh=coalescedRefresh(() => {calls++;});
   refresh.request();refresh.dispose();t.mock.timers.tick(250);assert.equal(calls,0);
 });
+
+test('a rejected refresh is reported and later refreshes can run',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let calls=0;
+  const errors=[];
+  const refresh=coalescedRefresh(async()=>{
+    if (++calls===1) throw new Error('failed');
+  },{onError:error=>errors.push(error.message)});
+  refresh.request();
+  t.mock.timers.tick(250);
+  await Promise.resolve();
+  refresh.request();
+  t.mock.timers.tick(250);
+  await Promise.resolve();
+  assert.equal(calls,2);
+  assert.deepEqual(errors,['failed']);
+  refresh.dispose();
+});

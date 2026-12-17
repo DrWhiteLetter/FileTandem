@@ -14,3 +14,19 @@ test('credentials: cancellation has no side effects; save only after success; ke
 test('interactive replies are callback-only and agent paths must be explicit',async () => {
  let calls=0;const c=await credentialsFor({...p,auth:'interactive'},{secrets:{get:async () => {throw new Error('must not read secrets');}},keyboardPrompt:async (_,request) => {calls++;return request.prompts.map(() => 'reply');}});assert.equal(c.config.password,undefined);assert.deepEqual(await c.config.keyboardInteractive({prompts:[{}]}),['reply']);assert.equal(calls,1);c.dispose();assert.equal(c.config.keyboardInteractive,undefined);await assert.rejects(credentialsFor({...p,auth:'agent',agentPath:'relative'},{secrets:{}}),{code:process.platform==='win32' ? 'UNSUPPORTED_AGENT':'INVALID_AGENT'});
 });
+
+test('saved credentials require an exact target and legacy secrets are never replayed',async()=>{
+  let stored='legacy';
+  const secrets={get:async()=>stored,store:async (_,value)=>{stored=value;}};
+  let prompts=0;
+  const prompt=async()=>({value:'answer-'+ ++prompts,remember:true});
+  const first=await credentialsFor(p,{secrets,prompt});
+  assert.equal(first.config.password,'answer-1');
+  await first.commit();
+  assert.equal((await credentialsFor({...p,name:'Renamed'},{secrets,prompt})).config.password,'answer-1');
+  for (const change of [{host:'other'},{port:2222},{username:'other'}]) {
+    const next=await credentialsFor({...p,...change},{secrets,prompt});
+    assert.notEqual(next.config.password,'answer-1');
+  }
+  assert.equal(prompts,4);
+});

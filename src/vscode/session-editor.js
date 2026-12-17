@@ -42,7 +42,20 @@ export function registerSessionEditor(context, ui) {
   };
   const poll=async () => {
     const uri=vscode.window.activeTextEditor?.document.uri;if (polling || disposed || uri?.scheme!=='filetandem' || !bindings.has(uri.authority)) return false;
-    polling=true;try {const b=resolve(uri);const data=await (await resource(uri)).read();const value=digest(data);if (b.observed && b.observed!==value) changes.fire([{type:vscode.FileChangeType.Changed,uri}]);b.observed=value;return true;} catch {return false;} finally {polling=false;}
+    polling=true;
+    try {
+      const b=resolve(uri),file=await resource(uri);
+      const {size,mtime}=await file.metadata();
+      const last=b.lastPoll;
+      // Periodically verify content even on servers with coarse timestamps.
+      if (last?.path===uri.path && last.size===size && last.mtime===mtime && Date.now()-last.time<60000) return true;
+      const value=digest(await file.read());
+      if (resolve(uri)!==b) return false;
+      b.lastPoll={path:uri.path,size,mtime,time:Date.now()};
+      if (b.observed && b.observed!==value) changes.fire([{type:vscode.FileChangeType.Changed,uri}]);
+      b.observed=value;
+      return true;
+    } catch {return false;} finally {polling=false;}
   };
   const schedule=() => {clearTimeout(timer);timer=undefined;const uri=vscode.window.activeTextEditor?.document.uri;if (disposed || uri?.scheme!=='filetandem' || !bindings.has(uri.authority)) return;const raw=vscode.workspace.getConfiguration('filetandem').get('editorPollInterval',5);const interval=Number.isInteger(raw) && raw>=2 && raw<=60 ? raw:5;timer=setTimeout(async () => {await poll();schedule();},interval*1000);timer.unref?.();};
   const api={

@@ -17,7 +17,8 @@ export async function transferFile(session,job,{target,replace=false,verificatio
  const result=await stream(session,{direction:job.direction,local:job.direction === 'upload' ? job.source:part,remote:job.direction === 'upload' ? part:job.source,signal,onProgress,offset,resume:!!job.resumeFrom});
  const [partInfo,partHash]=await Promise.all([target.stat(part),verification==='sha256' ? target.hash(part,signal,Infinity,result.bytes):Promise.resolve(undefined)]);
  if ((sourceHash && result.sha256!==sourceHash) || partInfo.kind!=='file' || partInfo.size !== result.bytes || verification==='sha256' && partHash !== result.sha256) throw Object.assign(new Error('Teil-Datei hat falsche Größe oder Prüfsumme; Quelle möglicherweise geändert.'),{code:'TRANSFER_INTEGRITY',publicMessage:'Quelle oder Teil-Datei hat sich verändert; Ziel bleibt erhalten.'});
- await target.prepare?.(part,job.metadata);signal?.throwIfAborted();
+ const remoteDownload=job.direction==='download' && job.protocol!=='local';
+ await target.prepare?.(part,remoteDownload && job.metadata ? {...job.metadata,remote:true}:job.metadata);signal?.throwIfAborted();
  const currentTarget=await targetSnapshot(target,job.target);
  if (!snapshotEqual(before,currentTarget)) throw Object.assign(new Error('Ziel wurde zwischenzeitlich geändert.'),{publicMessage:'Ziel wurde während des Transfers geändert; Teil-Datei bleibt zur Prüfung erhalten.'});
  if (job.reviewedReplacement && await target.hash(job.target,signal)!==job.reviewedReplacement) throw Object.assign(new Error('Serverstand wurde während des Uploads geändert.'),{code:'EDITOR_CONFLICT',publicMessage:'Serverstand wurde während des Uploads geändert; Ziel bleibt erhalten.'});

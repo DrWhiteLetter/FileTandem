@@ -33,7 +33,7 @@ test('coalesced notifications include children cancelled by a failed parent',asy
 
 test('a saturated server does not repeatedly schedule its waiting jobs; other servers still run',async()=>{
  let release;const gate=new Promise(r=>{release=r;});let limitChecks=0;const started=[];
- const queue=new TransferQueue({notifyInterval:100,limit:()=>{limitChecks++;return 2;},run:async job=>{started.push(job.id);if(job.server==='server')await gate;return {committed:true};}});
+ const queue=new TransferQueue({notifyInterval:100,maxConcurrency:2,limit:()=>{limitChecks++;return 2;},run:async job=>{started.push(job.id);if(job.server==='server')await gate;return {committed:true};}});
  for(let i=0;i<1000;i++)queue.add(job('pending-'+i));await new Promise(r=>setImmediate(r));
  const before=limitChecks;queue.add({...job('other'),server:'other'});await new Promise(r=>setImmediate(r));
  assert.ok(started.includes('other'));assert.ok(limitChecks-before<20,'capacity checks must not scale with all waiting jobs');
@@ -63,5 +63,58 @@ test('clearing a captured history selection does not hide jobs that finish while
  assert.equal(queue.clearHistory('p','all',['active']),0);
  const selected=queue.list('p').filter(j=>j.state==='completed').map(j=>j.id);
  finish();await queue.idle();queue.clearHistory('p','all',selected);
- assert.equal(queue.get('active').historyHidden,undefined);assert.equal(queue.get('old').historyHidden,true);queue.dispose();
+ assert.equal(queue.get('active').historyHidden,undefined);assert.equal(queue.get('old'),undefined);queue.dispose();
+});
+
+test('history pressure frees completed batches but preserves checkpoints and their parents',()=>{
+  const queue=new TransferQueue({run:async()=>{}});
+  queue.restore([...Array.from({length:9998},(_,i)=>({...job(String(i)),state:'completed'})),
+    {...job('parent'),state:'completed'},
+    {...job('partial'),parentId:'parent',state:'failed',attempt:{part:'part'}}]);
+  queue.pause();
+  queue.add({...job('new'),batchId:'new-batch'});
+  assert.deepEqual(queue.list().map(j=>j.id),['parent','partial','new']);
+  queue.dispose();
+});
+
+test('queued resumes protect partial files and fresh retries reset cleanup state',()=>{
+  const queue=new TransferQueue({run:async()=>{}});
+  queue.pause();
+  queue.restore([{...job('old'),kind:'file',state:'failed',attempt:{part:'part'}}]);
+  let n=0;
+  queue.retry(['old'],()=>String(++n),{resume:true});
+  assert.throws(()=>queue.clearPartial('part'),/in use/);
+  assert.equal(queue.get('1').attempt.part,'part');
+  queue.cancel('1');
+  assert.throws(()=>queue.validateRetry(['old','1'],{resume:true}),/in use/);
+  queue.clearPartial('part');
+  queue.retry(['old'],()=>String(++n));
+  assert.equal(queue.get('3').partialCleaned,undefined);
+  queue.dispose();
+});
+
+test('a queued SCP job cannot block SFTP capacity on the same server',async()=>{
+  const gate=Promise.withResolvers(),started=[];
+  const queue=new TransferQueue({limit:j=>j.protocol==='scp'?2:4,maxConcurrency:4,run:async j=>{
+    started.push(j.id);
+    await gate.promise;
+  }});
+  for (const id of ['one','two','three']) queue.add({...job(id),protocol:'scp'});
+  queue.add({...job('four'),protocol:'sftp'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(started,['one','two','four']);
+  gate.resolve();
+  await queue.idle();
+  queue.dispose();
+});
+
+test('invalid child destinations fail without stalling unrelated jobs',async()=>{
+  const queue=new TransferQueue({childTarget(){throw new Error('Invalid name');},run:async j=>({finalTarget:j.target})});
+  queue.add(job('parent'));
+  queue.add({...job('child'),parentId:'parent'});
+  queue.add(job('other'));
+  await queue.idle();
+  assert.equal(queue.get('child').state,'failed');
+  assert.equal(queue.get('other').state,'completed');
+  queue.dispose();
 });
