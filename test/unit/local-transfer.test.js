@@ -40,3 +40,27 @@ test('aborted local stream preserves the destination and removes its own partial
  await assert.rejects(copyLocalFile({id:randomUUID(),source,target,direction:'upload',protocol:'local'},{replace:true,signal:controller.signal,onProgress:()=>controller.abort()}),{name:'AbortError'});
  assert.equal(await readFile(target,'utf8'),'preserve');assert.deepEqual(await readdir(f.right),['large']);
 });
+
+test('single file, multi-file, folder and retry use the scope of the current selection',async t=>{
+ const scopes=[];
+ const f=await fixture(t,async request=>{scopes.push(request.allowReplaceAll);return {choice:'cancel'};});
+ for(const root of [f.left,f.right]) {
+   await mkdir(join(root,'folder'));
+   await writeFile(join(root,'folder','file'),'content');
+   await writeFile(join(root,'folder','second'),'content');
+ }
+ const folder=join(f.left,'folder');
+ await f.engine.submitLocal('upload',[join(folder,'file')],join(f.right,'folder'));
+ await f.engine.queue.idle();
+ await f.engine.submitLocal('upload',[join(folder,'file'),join(folder,'second')],join(f.right,'folder'));
+ await f.engine.queue.idle();
+ await f.engine.submitLocal('upload',[folder],f.right);
+ await f.engine.queue.idle();
+ const cancelled=f.engine.queue.list().filter(job=>job.state==='cancelled');
+ assert.equal(cancelled.length,5);
+ f.engine.queue.retry([cancelled[0].id],randomUUID);
+ await f.engine.queue.idle();
+ f.engine.queue.retry([cancelled[1].id,cancelled[2].id],randomUUID);
+ await f.engine.queue.idle();
+ assert.deepEqual(scopes,[false,true,true,true,true,false,true,true]);
+});

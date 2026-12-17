@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import { ConflictRules } from '../../src/application/transfer-conflicts.js';
-const job={batchId:'batch',direction:'upload',target:'/file'};
+const job={allowReplaceAll:true,batchId:'batch',direction:'upload',target:'/file'};
 const target={atomicReplace:true,stat:async p => {if (['/file','/file-2'].includes(p)) return {kind:'file'};throw Object.assign(new Error(),{code:'ENOENT'});},alternative:(p,n) => p+'-'+n};
 test('all conflict decisions, safe replacement, alternate collisions and batch-only rules',async () => {
   for (const choice of ['replace','skip','keep']) {let calls=0;const rules=new ConflictRules(async info => {calls++;assert.equal(info.path,'/file');return {choice,apply:true};});const result=await rules.resolve(job,target);assert.equal(result.replace,choice === 'replace' ? true:choice === 'keep' ? false:undefined);if (choice === 'keep') assert.equal(result.path,'/file-3');await rules.resolve(job,target);assert.equal(calls,1);await rules.resolve({...job,batchId:'other'},target);assert.equal(calls,2);}
@@ -67,4 +67,15 @@ test('metadata requests overlap while replace-all still produces one dialog',asy
  const parallelTarget={...target,stat:async()=>{calls++;await gate;return {kind:'file'};}};
  const pending=[rules.resolve(job,parallelTarget),rules.resolve({...job,target:'/other'},parallelTarget)];
  await new Promise(r=>setImmediate(r));assert.equal(calls,2);release();await Promise.all(pending);assert.equal(dialogs,1);
+});
+
+test('single-file jobs pass allowReplaceAll false and never persist a batch rule',async () => {
+  for (const single of [{...job,allowReplaceAll:false},{batchId:'legacy',direction:'upload',target:'/file'}]) {
+    const seen=[];
+    const rules=new ConflictRules(async info => {seen.push(info.allowReplaceAll);return {choice:'replace',apply:true};});
+    const result=await rules.resolve(single,target);
+    assert.deepEqual(result,{path:'/file',replace:true,existing:{kind:'file'}});
+    assert.deepEqual(seen,[false]);
+    assert.equal(rules.rules.size,0);
+  }
 });

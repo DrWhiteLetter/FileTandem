@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseTransferConflict } from '../../src/application/transfer-conflict-dialog.js';
-const request={direction:'upload',path:'/target/file',safeReplace:true};
+const request={allowReplaceAll:true,direction:'upload',path:'/target/file',safeReplace:true};
 test('replace authorizes this file in one modal, batch replacement is explicit',async () => {
   for (const [answer,apply] of [['Ersetzen',false],['Alle ersetzen',true]]) {
     let calls=0;
@@ -50,9 +50,37 @@ test('localized native buttons keep cancellation and replace-all semantics',asyn
       const close=buttons.filter(button=>button.isCloseAffordance);
       assert.equal(close.length,1);assert.equal(close[0].title,locale==='de'?'Abbrechen':'Cancel');
       const replaceAll=buttons.find(button=>button.title===(locale==='de'?'Alle ersetzen':'Replace all'));
-      assert.ok(replaceAll);return cancel?close[0]:replaceAll;
+      assert.ok(replaceAll);
+      assert.match(options.detail,locale==='de'?/Tatsächliches Ziel: \/target\/file/:/Actual destination: \/target\/file/);
+      assert.match(options.detail,locale==='de'?/Alle ersetzen gilt zusätzlich/:/Replace all also applies/);
+      assert.match(options.detail,locale==='de'?/Überspringen und Beide behalten gelten nur/:/Skip and Keep both apply only/);
+      return cancel?close[0]:replaceAll;
     }}};
     const {vscode}=localizeVSCode(raw);
     assert.deepEqual(await chooseTransferConflict(request,vscode.window.showWarningMessage),cancel?{choice:'cancel'}:{choice:'replace',apply:true});
   }
+});
+
+test('single files show only individual actions and reject hidden batch actions',async () => {
+  const {localizeVSCode}=await import('../../src/application/localized-api.js');
+  for (const locale of ['de','en']) for (const direction of ['local','upload','download']) {
+    const raw={env:{language:locale},workspace:{getConfiguration:()=>({get:()=>locale})},FileSystemError:class {},window:{showWarningMessage:async (_,options,...buttons) => {
+      assert.deepEqual(buttons.map(b=>b.title),locale==='de'
+        ? ['Ersetzen','Beide behalten','Abbrechen']
+        : ['Replace','Keep both','Cancel']);
+      assert.doesNotMatch(options.detail,/Alle ersetzen|Replace all|Überspringen|Skip/);
+      assert.match(options.detail,locale==='de'?/Prüfung/:/verified/);
+      return buttons[1];
+    }}};
+    const single={direction,path:request.path,safeReplace:true,allowReplaceAll:false};
+    assert.deepEqual(await chooseTransferConflict(single,localizeVSCode(raw).vscode.window.showWarningMessage),{choice:'keep',apply:false});
+    assert.deepEqual(await chooseTransferConflict(single,async ()=>'Alle ersetzen'),{choice:'cancel'});
+    assert.deepEqual(await chooseTransferConflict(single,async ()=>'Überspringen'),{choice:'cancel'});
+  }
+  const unsafe=await chooseTransferConflict({direction:'upload',path:request.path,safeReplace:false,allowReplaceAll:false},async (_,options,...buttons) => {
+    assert.deepEqual(buttons.map(b=>b.title),['Beide behalten','Abbrechen']);
+    assert.doesNotMatch(options.detail,/Alle ersetzen|Überspringen/);
+    return buttons[1];
+  });
+  assert.deepEqual(unsafe,{choice:'cancel'});
 });

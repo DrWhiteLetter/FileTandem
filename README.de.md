@@ -6,18 +6,23 @@
 
 [English](README.md) · **Deutsche Anleitung**
 
-**Stabil 1.0.6 · Beta 1.0.15** · SFTP- und SCP-Dateimanager für VS Code Desktop · MIT-Lizenz
+**Stabil 1.0.16** · SFTP- und SCP-Dateimanager für VS Code Desktop · MIT-Lizenz
 
 Lokale Dateien und Serverdateien nebeneinander – direkt in Visual Studio Code. Mit FileTandem verwaltest du Dateien über **SFTP und SCP**, überträgst ganze Ordner und bearbeitest Remote-Dateien im Editor.
 
 **[Im Marketplace installieren](https://marketplace.visualstudio.com/items?itemName=RootShellForge.filetandem)** · [Änderungen](CHANGELOG.md) · [Fehler melden](https://github.com/DrWhiteLetter/FileTandem/issues)
 
-**[FileTandem 1.0.15 Beta herunterladen](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.15)**
+**[FileTandem 1.0.16 herunterladen](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.16)**
 
+- Bei einzelnen Dateien zeigt der Konfliktdialog nur Aktionen für diese Datei.
 - FileTandem bindet gespeicherte Passwörter und Passphrasen an das Verbindungsziel und den Benutzer. Bitte gib bisher gespeicherte Zugangsdaten beim nächsten Verbinden erneut ein und speichere sie bei Bedarf wieder.
 - Der SFTP-Editor prüft zuerst Größe und Änderungszeit. Bei unveränderten Metadaten vergleicht er den Inhalt beim ersten Prüfintervall nach einer Minute.
 - Downloads prüfen Dateinamen und lokale Zielpfade strenger. UNC- und Windows-Gerätepfade werden abgelehnt.
 - Die Warteschlange räumt alte Einträge auf und schützt Teildateien während einer Fortsetzung. Abbrüche beim Startabgleich und bei SCP-Transfers werden zuverlässiger verarbeitet.
+
+<img src="media/single-file-conflict-1.0.16-de.png" alt="Einzeldatei-Konflikt mit Ersetzen, Beide behalten und Abbrechen." width="474" height="176">
+
+*Konfliktdialog einer lokalen Einzeldatei · FileTandem 1.0.16*
 
 ![FileTandem 1.0.13 Beta zeigt 842 geprüfte Remote-Einträge beim Startabgleich.](media/initial-sync-1.0.13-de.png)
 
@@ -27,7 +32,7 @@ Lokale Dateien und Serverdateien nebeneinander – direkt in Visual Studio Code.
 
 *Historische Aufnahme: 27 Sekunden, ohne Ton; Ausschnitte aus Version 1.0.1 (Transferleiste vor der Überarbeitung in 1.0.4), deutsche Oberfläche. [Ablauf als Text](docs/first-transfer-feedback.md).*
 
-Version 1.0.6 ist die stabile Ausgabe des getesteten Funktionsstands der 1.0.5 Beta. Über den Marketplace installieren beziehungsweise aktualisieren oder `FileTandem-1.0.6.vsix` aus den [GitHub Releases](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.6) herunterladen und über **Erweiterungen → … → Aus VSIX installieren …** installieren. [Release-Nachweis](docs/nachweise/Release-1.0.6.md).
+Die stabile Version lässt sich über den Marketplace aktualisieren oder als VSIX installieren. [Release-Nachweis](docs/nachweise/Release-1.0.16.md).
 
 ## Was kann FileTandem?
 

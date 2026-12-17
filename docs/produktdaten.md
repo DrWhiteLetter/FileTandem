@@ -1,6 +1,6 @@
 # Öffentliche Produktdaten – M6-08 vorgezogen
 
-> **Aktueller Stand, 17.12.2026:** [Vorabversion 1.0.15](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.15) bindet Zugangsdaten an das Verbindungsziel, reduziert den Datenverkehr im SFTP-Editor und verbessert die Wiederaufnahme von Transfers. Vorabversion 1.0.9 brachte sichtbaren Löschfortschritt und schnelleres SFTP-Löschen. Paketname `filetandem`, Publisher `RootShellForge`, Ziel-ID `RootShellForge.filetandem`. Version 1.0.6 als stabile Ausgabe des getesteten Funktionsstands der 1.0.5 Beta. [Release-Nachweis](nachweise/Release-1.0.6.md). Historische Nachweise: [Beta 1.0.5](nachweise/Beta-1.0.5.md), [Release 1.0.4](nachweise/Release-1.0.4.md). Übergang und Altkennungen: [Identitätswechsel](identitaetswechsel-filetandem.md). Die folgenden Planungsstände bleiben historisch.
+> **Aktueller Stand, 17.12.2026:** [Stabile Version 1.0.16](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.16) übernimmt die Änderungen der bisherigen Vorabversionen und vereinfacht den Konfliktdialog für Einzeldateien. Paketname `filetandem`, Publisher `RootShellForge`, Extension-ID `RootShellForge.filetandem`. [Release-Nachweis](nachweise/Release-1.0.16.md). Die folgenden Planungsstände bleiben historisch.
 
 Stand: 8. Oktober 2026. **Name übernommen und juristisches Okay durch den Benutzer bestätigt; Publisher noch offen.** Technische Release-Abnahmen bleiben davon unberührt. Keine Veröffentlichung beauftragt.
 

@@ -34,12 +34,13 @@ export class ConflictRules {
     if (!choice || (choice === 'replace' && !safeReplace)) {
       signal?.throwIfAborted();let abort;const cancelled=new Promise((_,reject) => {abort=() => reject(signal.reason ?? new Error('Abgebrochen.'));signal?.addEventListener('abort',abort,{once:true});});let answer;
       try {
-        const dialog=Promise.resolve(this.choose({direction:job.direction,path:job.target,safeReplace,kind:existing.kind,signal}));
+        const allowReplaceAll=job.allowReplaceAll===true;
+        const dialog=Promise.resolve(this.choose({direction:job.direction,path:job.target,allowReplaceAll,safeReplace,kind:existing.kind,signal}));
         track(dialog);
         answer=await Promise.race([dialog,cancelled]);
       } finally {signal?.removeEventListener('abort',abort);}signal?.throwIfAborted();
       choice=answer?.choice ?? 'cancel';if (!['replace','skip','keep','cancel'].includes(choice) || (choice === 'replace' && !safeReplace)) throw new Error('Ungültige Konfliktentscheidung.');
-      if (answer?.apply && choice !== 'cancel') this.rules.set(job.batchId,choice);
+      if (job.allowReplaceAll===true && answer?.apply && choice !== 'cancel') this.rules.set(job.batchId,choice);
     }
     if (choice === 'cancel') throw Object.assign(new Error('Auftrag abgebrochen.'),{code:'USER_CANCELLED',publicMessage:'Konfliktentscheidung: Abgebrochen.'});
     if (choice === 'skip') return {skipped:true};

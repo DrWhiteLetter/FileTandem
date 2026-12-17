@@ -6,8 +6,8 @@ export const getLanguage=() => current;
 export function setLanguage(value) {current=resolveLanguage(value);}
 const escape=value => value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const templates=Object.entries(english).filter(([source]) => /\{\d+\}/.test(source)).flatMap(([source,target]) => [source,target].map(pattern => {
-  const indices=[];let cursor=0,regex='';
-  for (const match of pattern.matchAll(/\{(\d+)\}/g)) {regex+=escape(pattern.slice(cursor,match.index))+'([\\s\\S]*?)';indices.push(Number(match[1]));cursor=match.index+match[0].length;}
+  const indices=[],placeholder=pattern.includes('\n') ? '([\\s\\S]*?)':'([^\\n]*?)';let cursor=0,regex='';
+  for (const match of pattern.matchAll(/\{(\d+)\}/g)) {regex+=escape(pattern.slice(cursor,match.index))+placeholder;indices.push(Number(match[1]));cursor=match.index+match[0].length;}
   regex+=escape(pattern.slice(cursor));return {regex:new RegExp('^'+regex+'$'),target,source,indices,length:pattern.length};
 })).sort((a,b) => b.length-a.length);
 export const formatMessage=(message,args=[]) => message.replace(/\{(\d+)\}/g,(token,index) => args[index] ?? token);

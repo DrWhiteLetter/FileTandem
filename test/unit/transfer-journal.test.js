@@ -54,3 +54,16 @@ test('early queue updates cannot overwrite a journal while its key is loading',a
   await flush;
   assert.equal(await readFile(path,'utf8'),original);
 });
+
+test('allowReplaceAll persists as a boolean and invalid values are discarded',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'filetandem-scope-journal-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const path=join(dir,'journal.json'),errors=[],journal=new TransferJournal(path,m=>errors.push(m));
+  journal.update([{...job,id:'single',allowReplaceAll:false},{...job,id:'batch-item',allowReplaceAll:true}]);
+  await journal.flush();
+  const restored=await journal.load();
+  assert.deepEqual(restored.map(j=>[j.id,j.allowReplaceAll]),[['single',false],['batch-item',true]]);
+  await writeFile(path,JSON.stringify({version:1,jobs:[{...job,id:'bad',allowReplaceAll:'yes'}]}));
+  assert.deepEqual(await journal.load(),[]);
+  assert.equal(errors.length,1);
+});

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.16 – 17.12.2026
+
+- Stabile Ausgabe mit den Änderungen der bisherigen Vorabversionen bis 1.0.15.
+- Bei einer einzelnen Datei blendet der Konfliktdialog „Alle ersetzen“ aus. Bei Mehrfachauswahl und Ordnern steht die Option weiterhin zur Verfügung, wenn sich das Ziel sicher ersetzen lässt.
+
 ## 1.0.15 Beta – 17.12.2026
 
 - FileTandem bindet gespeicherte Passwörter und Passphrasen an das Verbindungsziel und den Benutzer. Bitte gib bisher gespeicherte Zugangsdaten beim nächsten Verbinden erneut ein und speichere sie bei Bedarf wieder.

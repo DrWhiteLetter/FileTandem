@@ -103,7 +103,7 @@ export class TransferQueue {
     for (const job of retryable) {
       const copy={...job};for (const key of ['historyHidden','verification','automatic','bytes','error','errorCode','started','rate','state','sha256','committed','finalTarget','partialPath','partialCleaned','reason','resumedBytes','resumeFrom']) delete copy[key];
       if (!resume) delete copy.attempt;else copy.resumeFrom=job.id;
-      this.add({...copy,id:mapping.get(job.id),batchId,parentId:mapping.get(job.parentId) ?? job.parentId,retryOf:job.id});
+      this.add({...copy,allowReplaceAll:retryable.length>1 || job.kind==='directory',id:mapping.get(job.id),batchId,parentId:mapping.get(job.parentId) ?? job.parentId,retryOf:job.id});
     }
     return batchId;
   }

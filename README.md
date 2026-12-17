@@ -10,14 +10,19 @@ Transfer folders over SFTP/SCP, compare changes and edit remote files without le
 
 **[Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=RootShellForge.filetandem)** · [Deutsche Anleitung](README.de.md) · [Changes](CHANGELOG.md) · [Report an issue](https://github.com/DrWhiteLetter/FileTandem/issues)
 
-Free and open source · MIT licence · English and German interface · Stable 1.0.6 · Beta 1.0.15
+Free and open source · MIT licence · English and German interface · Stable 1.0.16
 
-**[Download FileTandem 1.0.15 Beta](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.15)**
+**[Download FileTandem 1.0.16](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.16)**
 
+- For a single file, the conflict dialog offers actions for that file only.
 - FileTandem now ties saved passwords and passphrases to the connection target and user. Please re-enter previously saved credentials on your next connection and save them again if needed.
 - The SFTP editor checks size and modification time first. When both stay unchanged, it verifies the contents on the first poll after a minute.
 - Downloads validate filenames and local destinations more strictly. UNC and Windows device paths are rejected.
 - The queue clears old history and protects partial files during resume. Initial sync and SCP transfers handle interruptions more reliably.
+
+<img src="media/single-file-conflict-1.0.16-en.png" alt="Single-file conflict with Replace, Keep both and Cancel." width="474" height="196">
+
+*Conflict dialog for one local file · FileTandem 1.0.16*
 
 ![FileTandem 1.0.13 Beta shows 842 remote entries checked during initial sync.](media/initial-sync-1.0.13-en.png)
 
@@ -27,7 +32,7 @@ Free and open source · MIT licence · English and German interface · Stable 1.
 
 *Historical 27-second silent montage from the real FileTandem 1.0.1 recording (transfer toolbar predates 1.0.4) on an isolated test server. German interface; cuts between connection, upload and editor scenes. [Text walkthrough](docs/first-transfer-feedback.md).*
 
-Version 1.0.6 is the stable release of the tested 1.0.5 Beta functionality. Install or update through the Marketplace, or download `FileTandem-1.0.6.vsix` from [GitHub Releases](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.6) and use **Extensions → … → Install from VSIX…**. [Release notes and checks (German)](docs/nachweise/Release-1.0.6.md).
+Install or update the stable version through the Marketplace, or use **Extensions → … → Install from VSIX…**. [Release verification (German)](docs/nachweise/Release-1.0.16.md).
 
 ## Why FileTandem?
 

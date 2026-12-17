@@ -71,7 +71,7 @@ export class TransferEngine {
         const id=randomUUID(),target=node.relative ? targetJoin(root,...node.relative.split('/')):root;
         if (profile.protocol === 'scp') pathFor(direction === 'upload' ? target:node.source,profile.protocol);
         const parent=node.relative ? parents.get(posix.dirname(node.relative) === '.' ? '':posix.dirname(node.relative)):undefined;
-        const job={id,batchId,profileId,server,direction,source:node.source,target,kind:node.kind,metadata:node.metadata,profileKey:profileIdentity(profile),protocol:profile.protocol,...(reviewedReplacement && node.kind==='file' && !node.relative ? {reviewedReplacement}:{}),parentId:parent,name:node.relative ? posix.basename(node.relative):sourceBase(path)};
+        const job={id,batchId,allowReplaceAll:paths.length>1 || node.kind==='directory' || Boolean(node.relative),profileId,server,direction,source:node.source,target,kind:node.kind,metadata:node.metadata,profileKey:profileIdentity(profile),protocol:profile.protocol,...(reviewedReplacement && node.kind==='file' && !node.relative ? {reviewedReplacement}:{}),parentId:parent,name:node.relative ? posix.basename(node.relative):sourceBase(path)};
         authorized();if (automatic) job.automatic=true;
         job.lockKey=this.key(job,target);
         this.queue.add(job);
@@ -92,7 +92,7 @@ export class TransferEngine {
     this.guard();if (this.getPolicy().signature!==policy.signature) throw new Error('Exclusion rules changed; transfer stopped.');
     for (const node of plan) {
       const id=randomUUID(),parent=node.relative ? parents.get(node.root+':'+posix.dirname(node.relative)):undefined;
-      const job={id,batchId,profileId:LOCAL_PROFILE_ID,server:'local',protocol:'local',direction,source:node.source,target:node.target,kind:node.kind,metadata:node.metadata,parentId:parent,name:node.relative ? posix.basename(node.relative):node.target.split(/[\\/]/).at(-1)};
+      const job={id,batchId,allowReplaceAll:paths.length>1 || node.kind==='directory' || Boolean(node.relative),profileId:LOCAL_PROFILE_ID,server:'local',protocol:'local',direction,source:node.source,target:node.target,kind:node.kind,metadata:node.metadata,parentId:parent,name:node.relative ? posix.basename(node.relative):node.target.split(/[\\/]/).at(-1)};
       job.lockKey=this.key({...job,direction:'download'},job.target);this.queue.add(job);ids.push(id);
       if (node.kind==='directory') parents.set(node.root+':'+(node.relative || '.'),id);
     }
