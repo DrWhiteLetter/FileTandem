@@ -33,7 +33,7 @@ async function fixture(t,options={backupRemoteDeletes:false}) {
   const service=new AutoUploadService({getPolicy:()=>filePolicy(options),engine,sessions,profiles,guard:() => {},openFiles:async () => files,remoteTarget:() => target,onChange:() => changes++});
   const start=async () => {const monitor=await service.start({profileId:profile.id,localRoot:local,remoteRoot});clearTimeout(monitor.timer);return monitor;};
   t.after(async () => {service.dispose();engine.queue.dispose();await rm(base,{recursive:true,force:true});});
-  return {local,remote,remoteRoot,base,service,engine,start,options,changes:() => changes};
+  return {local,remote,remoteRoot,base,service,engine,start,options,target,changes:() => changes};
 }
 const missing=path => assert.rejects(stat(path),{code:'ENOENT'});
 
@@ -108,4 +108,49 @@ test('type conflicts containing protected children stop before removing any remo
 test('a local root resolving into an excluded directory cannot turn a mirror into an empty source',async t=>{
  const f=await fixture(t,{backupRemoteDeletes:true});await mkdir(join(f.base,'.git'));await writeFile(join(f.base,'.git','file'),'ignored');await symlink(join(f.base,'.git'),join(f.base,'alias'),'junction');await writeFile(join(f.remote,'keep'),'remote');
  await assert.rejects(f.service.start({profileId:'test',localRoot:join(f.base,'alias'),remoteRoot:f.remoteRoot}),/excluded/);assert.equal(await readFile(join(f.remote,'keep'),'utf8'),'remote');
+});
+
+test('initial SFTP checks overlap within a fixed limit and skip identical files',async t=>{
+  const f=await fixture(t);
+  for (let i=0;i<14;i++) {
+    await writeFile(join(f.local,String(i)),'same');
+    await writeFile(join(f.remote,String(i)),'same');
+  }
+  const hash=f.target.hash;
+  let active=0,peak=0,completed=0;
+  f.target.hash=async (path,signal,limit,size)=>{
+    assert.equal(size,4);
+    peak=Math.max(peak,++active);
+    await new Promise(resolve=>setTimeout(resolve,10));
+    const digest=await hash(path);
+    active--;
+    completed++;
+    return digest;
+  };
+  const phases=new Set();
+  f.service.onChange=()=>phases.add(f.service.state('test').phase);
+  const monitor=await f.start();
+  assert.deepEqual([...phases],['local','remote','apply']);
+  assert.ok(peak>1 && peak<=6);
+  assert.equal(completed,14);
+  assert.equal(monitor.state.uploaded,0);
+  assert.equal(monitor.state.active,true);
+});
+
+test('a failed parallel check drains pending reads before stopping and prevents mirror writes',async t=>{
+  const f=await fixture(t);
+  await writeFile(join(f.remote,'one'),'keep');
+  await writeFile(join(f.remote,'two'),'keep');
+  await writeFile(join(f.local,'new'),'new');
+  let finished=false;
+  f.target.hash=async path=>{
+    if (path.endsWith('/one')) throw new Error('check failed');
+    await new Promise(resolve=>setTimeout(resolve,20));
+    finished=true;
+    return 'hash';
+  };
+  await assert.rejects(f.start(),/check failed/);
+  assert.equal(finished,true);
+  assert.equal(f.service.state('test').starting,false);
+  assert.deepEqual((await readdir(f.remote)).sort(),['one','two']);
 });

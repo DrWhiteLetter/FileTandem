@@ -126,7 +126,13 @@ test('automatic upload mode is visible, stops explicitly and blocks manual trans
   const render=()=>act(()=>dom.window.dispatchEvent(new dom.window.MessageEvent('message',{data:dom.window.JSON.parse(JSON.stringify(model))})));
   const doc=dom.window.document,button=text=>[...doc.querySelectorAll('button')].find(b=>b.textContent.trim()===text);await render();
   await act(()=>button('Remote-Ordner aktuell halten …').click());assert.equal(messages.at(-1).type,'autoUploadStart');
+  model.autoUpload={active:false,starting:true,phase:'remote',checked:42,localRoot:'/local',remoteRoot:'/remote',uploaded:0,deleted:0};
+  await render();
+  assert.ok(doc.querySelector('.watch-summary .codicon-loading'));
+  assert.equal(doc.querySelector('.watch-progress').textContent,'Remote geprüft · 42');
   model.autoUpload={active:true,starting:false,localRoot:'/local',remoteRoot:'/remote',uploaded:2,deleted:3};await render();
+  assert.equal(doc.querySelector('.watch-summary .codicon-loading'),null);
+  assert.equal(doc.querySelector('.watch-progress'),null);
   assert.ok(doc.body.textContent.includes('Entfernte / gesicherte Einträge: 3'));assert.ok(doc.body.textContent.includes('Automatischer Upload aktiv'));assert.equal(doc.querySelector('.watch-paths > span[title]').title,'/local');assert.equal(doc.querySelectorAll('.watch-paths > span[title]')[1].title,'/remote');assert.equal([...doc.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Überwachung stoppen').length,1);
   assert.equal(button('Ordner abgleichen …').disabled,true);assert.equal(button('Dateien/Ordner hochladen …').disabled,true);
   const row=doc.querySelector('tr[data-entry-id]');await act(()=>row.click());assert.equal(button('Hochladen →').disabled,true);assert.equal(button('← Herunterladen').disabled,true);assert.equal(row.draggable,false);
@@ -277,6 +283,9 @@ test('transfer toolbar follows state and history actions remain keyboard accessi
  assert.equal(doc.querySelector('.queue-progress'),null);
  assert.equal(doc.querySelector('.queue-pause'),null);
  assert.equal(doc.querySelector('.queue-retry'),null);
+ assert.equal(doc.querySelector('.queue-toggle .count-badge').textContent,'0');
+ assert.equal(doc.querySelector('.queue-scroll'),null);
+ assert.equal(doc.querySelector('.queue-footer'),null);
  assert.match(doc.querySelector('.queue-outcome').textContent,/1 erfolgreich.*40.0 MiB/);
  const menu=doc.querySelector('.queue-history');menu.open=true;
  await act(()=>menu.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.13 Beta – 17.12.2026
+
+- Erledigte und übersprungene Einträge verschwinden aus der Transferliste. Die Bestätigung für einen Auftrag erlischt bei Abschluss, spätestens nach fünf Sekunden.
+- Beim Startabgleich zeigt die Ladeanzeige die aktuelle Phase und die Zahl der Einträge. Über SFTP prüft FileTandem bis zu sechs Einträge parallel.
+- Die optionalen Sportanimationen während eines Transfers und ihre Einstellung wurden entfernt.
+
 ## 1.0.11 Beta – 03.12.2026
 
 - Die Rückmeldung zur Aufnahme in die Warteschlange verschwindet nach fünf Sekunden. Parallele Aufträge bleiben während ihrer Vorbereitung sichtbar; der Transferfortschritt steht weiterhin in der Warteschlange.

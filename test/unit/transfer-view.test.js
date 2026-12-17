@@ -29,3 +29,14 @@ test('cleared entries disappear from rows and retry totals while batch progress 
  jobs[2].state='completed';view=transferView(jobs);assert.equal(view.queueSummary.successful,1);assert.equal(view.queueSummary.progress.total,3);
  jobs[2].historyHidden=true;view=transferView(jobs);assert.equal(view.queueSummary.total,0);assert.equal(view.queueSummary.progress.total,0);
 });
+
+test('completed and skipped entries leave the queue while retry and cleanup stay accessible',()=>{
+  const jobs=[{id:'running',state:'running'},{id:'failed',state:'failed'},{id:'cleanup',state:'completed',attempt:{}},
+    ...Array.from({length:250},(_,i)=>({id:String(i),state:i%2?'completed':'skipped',committed:true}))];
+  const view=transferView(jobs);
+  assert.deepEqual(view.queue.map(job=>job.id),['running','failed','cleanup']);
+  assert.equal(view.queueSummary.total,3);
+  assert.equal(view.queueSummary.progress.total,253);
+  assert.equal(view.queueSummary.progress.settled,252);
+  assert.deepEqual(view.queueSummary.retryIds,['failed']);
+});

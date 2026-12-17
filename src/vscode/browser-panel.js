@@ -101,6 +101,7 @@ export function registerBrowser(context,profileUI) {
     });
     const configuration=vscode.workspace.onDidChangeConfiguration(e => {if (e.affectsConfiguration('filetandem')) publish();});
     const transferChanges=profileUI.transfers.changed.event(() => {
+      submissions.refresh();
       const jobs=profileUI.transfers.engine.queue.list(queueOwner());
       if(alive) void panel.webview.postMessage({version:1,type:'transferModel',sessionId,...transferView(jobs),queuePaused:profileUI.transfers.engine.queue.paused,autoUpload:profileUI.transfers.autoUpload.state(profile?.id)});
       const newly=jobs.filter(j => ['completed','failed','cancelled','skipped'].includes(j.state) && !observedTerminal.has(j.id));for (const job of newly) observedTerminal.add(job.id);

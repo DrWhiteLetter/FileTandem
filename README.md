@@ -10,15 +10,15 @@ Transfer folders over SFTP/SCP, compare changes and edit remote files without le
 
 **[Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=RootShellForge.filetandem)** · [Deutsche Anleitung](README.de.md) · [Changes](CHANGELOG.md) · [Report an issue](https://github.com/DrWhiteLetter/FileTandem/issues)
 
-Free and open source · MIT licence · English and German interface · Stable 1.0.6 · Local beta build 1.0.11
+Free and open source · MIT licence · English and German interface · Stable 1.0.6 · Beta 1.0.13
 
-**[Build FileTandem 1.0.11 Beta locally](docs/release-anleitung.md#installation-und-erster-transfer)** · [Download the published 1.0.9 Beta](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.9)
+**[Download FileTandem 1.0.13 Beta](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.13)**
 
-FileTandem shows the name of each upload while it is being prepared. The confirmation clears after five seconds, and the queue continues to show transfer progress. Remote deletion shows progress and continues when you browse to another folder. SFTP can delete up to eight files in parallel.
+During initial sync, FileTandem shows the current phase and entry count. It checks up to six entries in parallel over SFTP. Queue confirmations clear when the transfer finishes or after five seconds, whichever comes first. Completed and skipped entries leave the list automatically.
 
-![FileTandem 1.0.11 Beta shows components being prepared while the queue displays progress for assets](media/transfer-feedback-1.0.11-en.png)
+![FileTandem 1.0.13 Beta shows 842 remote entries checked during initial sync.](media/initial-sync-1.0.13-en.png)
 
-*FileTandem 1.0.11 Beta after the confirmation for assets has cleared. Synthetic sample data. [Optional sports animations introduced in 1.0.7 Beta](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.7).*
+*Initial sync with synthetic sample data · FileTandem 1.0.13 Beta*
 
 ![FileTandem quick tour: connection, upload and remote editor on an isolated test server](media/filetandem-quick-tour.gif)
 

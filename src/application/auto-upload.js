@@ -2,7 +2,7 @@ import { lstat,readdir,realpath } from 'node:fs/promises';
 import { join,posix,resolve } from 'node:path';
 
 /** Poll the actual local disk, including writes made outside VS Code. Never follow links. */
-export async function scanUploadSource(root,exclude=()=>false) {
+export async function scanUploadSource(root,exclude=()=>false,onEntry) {
   if (await realpath(root)!==resolve(root)) throw new Error('Überwachter Ordner wurde umgeleitet.');
   const result=new Map();let count=0;
   const visit=async (path,relative,depth) => {
@@ -12,6 +12,7 @@ export async function scanUploadSource(root,exclude=()=>false) {
     const kind=info.isDirectory() ? 'directory':'file';
     if(relative && exclude(path,kind)) return;
     result.set(relative,{path,kind,stamp:JSON.stringify([kind,info.size,info.mtimeMs,info.ctimeMs,info.ino,info.dev])});
+    if (relative) onEntry?.(result.size-1);
     let names=[];if (kind==='directory') {try {names=await readdir(path);} catch(error) {if (relative && error.code==='ENOENT') {result.delete(relative);return;}throw error;}}
     for (const name of names) {
       if (/[\\/\0]/.test(name) || ['.','..'].includes(name)) throw new Error('Ungültiger Name in der Überwachung.');

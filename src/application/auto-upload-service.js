@@ -52,7 +52,10 @@ export class AutoUploadService {
       await ensureParents(job.target);
       permission.validate();
     };
-    const scan=async () => {if (await realpath(requestedLocalRoot)!==localRoot) throw new Error('Überwachter Ordner wurde umgeleitet.');return scanUploadSource(localRoot,policy.excludes);};
+    const scan=async () => {
+      if (await realpath(requestedLocalRoot)!==localRoot) throw new Error('Überwachter Ordner wurde umgeleitet.');
+      return scanUploadSource(localRoot,policy.excludes,monitor.state.starting ? count => report('local',count) : undefined);
+    };
     const waitReady=async () => {permission.validate();while (this.engine.queue.paused) {await new Promise(resolve => setTimeout(resolve,50));permission.validate();}};
     const remove=async (source,target,kind='file',replacement=false) => {
       await waitReady();
@@ -104,25 +107,59 @@ export class AutoUploadService {
       permission.expected.set(target,{info:await remote.stat(target),hash:jobs[0].sha256});
       for (const id of ids) this.engine.autoJobs.delete(id);
     }});
-    monitor.owner=owner;this.engine.beginAutoUpload(profileId,permission);this.monitors.set(profileId,monitor);this.onChange();
+    let lastUpdate=0;
+    const report=(phase,checked) => {
+      const now=Date.now();
+      const samePhase=monitor.state.phase===phase;
+      monitor.state.checked=checked;
+      if (samePhase && now-lastUpdate<250) return;
+      permission.validate();
+      lastUpdate=now;
+      monitor.state.phase=phase;
+      this.onChange();
+    };
+    monitor.owner=owner;
+    this.engine.beginAutoUpload(profileId,permission);
+    this.monitors.set(profileId,monitor);
     try {
-      const baseline=await scan();permission.validate();
-      remote=await this.openFiles(transport,profile.protocol);if (monitor.stopped) {remote.close();throw new Error('Überwachung wurde beendet.');}permission.validate();
-      // Capture target metadata before the first local change; never follow links.
-      let count=0;
-      const read=async (path,depth=0) => {
-        permission.validate();if (++count>10000 || depth>100) throw new Error('Remote-Ordner überschreitet 10.000 Einträge/Tiefe 100.');
-        const info=await remote.stat(path);if(path!==remoteRoot && policy.excludes(path,info.kind)) return;permission.expected.set(path,{info,...(info.kind==='file' ? {hash:await this.remoteTarget(remote).hash(path)}:{})});
-        if (info.kind==='directory') {
+      report('local',0);
+      const baseline=await scan();
+      report('remote',0);
+      remote=await this.openFiles(transport,profile.protocol);
+      if (monitor.stopped) {remote.close();throw new Error('Überwachung wurde beendet.');}
+      await ensureParents(posix.join(remoteRoot,'.filetandem-check'));
+
+      // Bound reads across the whole tree, including nested folders. Keep writes serial.
+      const pending=[{path:remoteRoot,depth:0}];
+      const parallel=profile.protocol==='sftp' ? 6 : 1;
+      let checked=0;
+      const read=async ({path,depth}) => {
+        permission.validate();
+        const info=await remote.stat(path);
+        if (path!==remoteRoot && policy.excludes(path,info.kind)) return;
+        permission.validate();
+        const expected={info};
+        if (info.kind==='file') {
+          expected.hash=await this.remoteTarget(remote).hash(path,undefined,Infinity,info.size);
+        } else if (info.kind==='directory') {
           const list=await remote.listNoFollow(path);
           for (const entry of list.entries) {
             if (!entry.name || ['.','..'].includes(entry.name) || /[\\/\0]/.test(entry.name)) throw new Error('Ungültiger Remote-Dateiname.');
-            await read(posix.join(path,entry.name),depth+1);
+            if (pending.length>=10000 || depth>=100) throw new Error('Remote-Ordner überschreitet 10.000 Einträge/Tiefe 100.');
+            pending.push({path:posix.join(path,entry.name),depth:depth+1});
           }
         }
+        permission.expected.set(path,expected);
+        if (depth>0) report('remote',++checked);
       };
-      await ensureParents(posix.join(remoteRoot,'.filetandem-check'));
-      await read(remoteRoot);
+      for (let index=0;index<pending.length;) {
+        const batch=pending.slice(index,index+parallel);
+        const results=await Promise.allSettled(batch.map(read));
+        const failed=results.find(result=>result.status==='rejected');
+        if (failed) throw failed.reason;
+        index+=batch.length;
+      }
+      permission.validate();
       // Local is authoritative on activation. Remove extras and type conflicts in postorder.
       const remoteEntries=[...permission.expected].filter(([path]) => path!==remoteRoot).sort((a,b) => b[0].split('/').length-a[0].split('/').length);
       const conflicts=[...baseline].filter(([rel,node]) => rel && permission.expected.has(posix.join(remoteRoot,rel)) && permission.expected.get(posix.join(remoteRoot,rel)).info.kind!==node.kind).map(([rel]) => rel);
@@ -144,15 +181,21 @@ export class AutoUploadService {
         const result=await remove(resolve(localRoot,...rel.split('/')),target,expected.info.kind,conflict);
         if(!result?.retained) monitor.state.deleted++;this.onChange();
       }
+      report('apply',0);
+      let processed=0;
       for (const [rel,node] of baseline) {
         if (!rel) continue;
         const target=posix.join(remoteRoot,...rel.split('/'));
         if (node.kind==='directory') {await mkdir(node.path,target);monitor.state.directories++;this.onChange();}
         else {
           permission.validate();const expected=permission.expected.get(target);
-          if (expected?.info.kind==='file' && expected.hash===await localTarget.hash(node.path)) continue;
-          await monitor.upload(node.path,target,rel);monitor.state.uploaded++;this.onChange();
+          if (expected?.info.kind!=='file' || expected.hash!==await localTarget.hash(node.path)) {
+            await monitor.upload(node.path,target,rel);
+            monitor.state.uploaded++;
+            this.onChange();
+          }
         }
+        report('apply',++processed);
       }
       await monitor.start({baseline});return monitor;
     } catch(error) {if (monitor.stopped && !monitor.state.error) return monitor;monitor.stop(error.message);throw error;}

@@ -1,4 +1,3 @@
-import { TransferSport } from './TransferSport.jsx';
 import { SplitView } from './SplitView.jsx';
 import { nextInitialMatch } from '../../src/shared/file-navigation.js';
 import { transferProgress } from '../../src/shared/transfer-view.js';
@@ -9,6 +8,7 @@ import { useEffect,useState,useRef,useMemo,useLayoutEffect } from 'react';
 import { browserResponse,transferResponse,transferSubmissionsResponse } from '../../src/shared/browser-messages.js';
 import { browserViewState } from '../../src/shared/browser-view-state.js';
 import { sortEntries } from '../../src/domain/file-entry.js';
+const syncPhases={local:'Local entries found',remote:'Remote entries checked',apply:'Local entries synchronized'};
 const transferLabels={queued:"Queued",running:"Running",completed:"Completed",skipped:"Skipped",failed:"Failed",cancelled:"Cancelled",interrupted:"Interrupted"};
 const stateLabels={connecting:"Connecting …",connected:"Connected",error:"Error",disconnected:"Disconnected"};
 const sides=['local','remote'];
@@ -134,7 +134,15 @@ export function BrowserApp({bridge,sessionId}) {
       </div>
     </div>
     {watching && <section className="auto-upload-status" aria-labelledby="watch-title">
-      <div className="watch-summary" role="status" aria-atomic="true"><strong id="watch-title"><Icon name={model.autoUpload.starting ? 'loading':'sync'} />{model.autoUpload.starting ? t("Initial synchronization in progress …"):t("Automatic upload active")}</strong><span className="watch-counts">{t("Uploaded files:")} {model.autoUpload.uploaded} · {t('Removed / backed up entries:')} {model.autoUpload.deleted ?? 0}</span></div>
+      <div className="watch-summary">
+        <strong id="watch-title" role="status">
+          <Icon name={model.autoUpload.starting ? 'loading':'sync'} />
+          {model.autoUpload.starting ? t("Initial synchronization in progress …"):t("Automatic upload active")}
+        </strong>
+        {model.autoUpload.starting && syncPhases[model.autoUpload.phase] &&
+          <span className="watch-progress">{t(syncPhases[model.autoUpload.phase])} · {model.autoUpload.checked.toLocaleString(getLanguage())}</span>}
+        <span className="watch-counts">{t("Uploaded files:")} {model.autoUpload.uploaded} · {t('Removed / backed up entries:')} {model.autoUpload.deleted ?? 0}</span>
+      </div>
       <button className="watch-stop" onClick={() => send('autoUploadStop')}>{t("Stop monitoring")}</button>
       <div className="watch-paths"><span title={model.autoUpload.localRoot}><span className="badge">{t("Local")}</span> {model.autoUpload.localRoot}</span><Icon name="arrow-right" /><span title={model.autoUpload.remoteRoot}><span className="badge">Remote</span> {model.autoUpload.remoteRoot}</span></div>
       <p className="watch-note">{t("Manual transfers and folder navigation are disabled.")}</p>
@@ -142,7 +150,7 @@ export function BrowserApp({bridge,sessionId}) {
     {model?.autoUpload?.error && <div className="watch-error error-message" role="alert"><Icon name="error" /><span><strong>{t("Monitoring stopped:")}</strong> {t(model.autoUpload.error)}</span></div>}
     <SplitView split={state.split} localMode={localMode} onChange={split => setState(current => ({...current,split}))}>{sides.map(side => <FilePane key={side} side={side} activate={activate} model={model?.[side]} send={send} prefs={state.panes[side]} watching={watching} connectionId={model?.connection.id} localMode={localMode} connected={!watching && (localMode ? model?.local.status==='ready' && model?.remote.status==='ready':model?.connection.state==='connected' && ['sftp','scp'].includes(model?.connection.protocol))} defaultHidden={model?.showHiddenFiles} commanderKeys={model?.commanderKeys} sessionId={sessionId} drag={drag} setDrag={setDrag} oppositePath={model?.[side==='local' ? 'remote':'local'].path} oppositeReady={model?.[side==='local' ? 'remote':'local'].status==='ready'} update={value => setState(current => ({...current,panes:{...current.panes,[side]:value}}))} />)}</SplitView>
     <TransferSubmissions submissions={submissions} />
-    <TransferList animation={model?.transferAnimation ?? 'off'} summary={model?.queueSummary} jobs={model?.queue ?? []} paused={model?.queuePaused} watching={watching} localMode={localMode} send={send} open={state.queueOpen} setOpen={queueOpen => setState(current => ({...current,queueOpen}))} />
+    <TransferList summary={model?.queueSummary} jobs={model?.queue ?? []} paused={model?.queuePaused} watching={watching} localMode={localMode} send={send} open={state.queueOpen} setOpen={queueOpen => setState(current => ({...current,queueOpen}))} />
     <footer className="status">{localMode ? t('Local copies · Desktop computer'):t("Local: Desktop computer · SFTP / SCP")}</footer>
   </main>;
 }
@@ -166,7 +174,7 @@ function TransferSubmissions({submissions}) {
   </div>;
 }
 
-function TransferList({animation,summary,jobs,paused,send,watching,localMode,open,setOpen}) {
+function TransferList({summary,jobs,paused,send,watching,localMode,open,setOpen}) {
   const retryIds=summary?.retryIds ?? jobs.filter(j => ['failed','cancelled','interrupted'].includes(j.state)).slice(0,1000).map(j=>j.id);
   const total=summary?.total ?? jobs.length;
   const failures=summary?.failures ?? jobs.filter(j => ['failed','interrupted'].includes(j.state)).length;
@@ -174,15 +182,6 @@ function TransferList({animation,summary,jobs,paused,send,watching,localMode,ope
   const successful=summary?.successful ?? jobs.filter(job=>job.state==='completed').length;
   const settled=summary?.settled ?? jobs.filter(job=>['completed','skipped','failed','cancelled','interrupted'].includes(job.state)).length;
   const progress=summary?.progress ?? transferProgress(jobs);
-  const playing=animation!=='off' && !paused && progress.running>0;
-  const immediate=progress.total>200 || watching;
-  const [longRunning,setLongRunning]=useState(false);
-  useEffect(() => {
-    if (!playing || immediate) {setLongRunning(false);return;}
-    const timer=setTimeout(() => setLongRunning(true),3000);
-    return () => clearTimeout(timer);
-  },[playing,immediate]);
-  const showSport=playing && (immediate || longRunning);
   const percent=progress.total ? Math.floor(100*progress.settled/progress.total):0;
   const dataSize=value=>value>=1048576 ? `${(value/1048576).toFixed(1)} MiB`:`${(value/1024).toFixed(1)} KiB`;
   const action=(action,ids) => send('queueAction',{action,ids});
@@ -190,7 +189,6 @@ function TransferList({animation,summary,jobs,paused,send,watching,localMode,ope
   return <section className="queue" aria-label={t("Transfer queue")}>
     <button className="queue-toggle" aria-expanded={open} aria-controls={open ? 'transfer-content':undefined} onClick={() => setOpen(!open)}><Icon name={open ? 'chevron-down':'chevron-right'} /><strong>Transfers</strong><span className="count-badge">{total}</span><span className="queue-summary">{paused ? t("Queue paused"):active ? t(`${active} active or queued`):t("No active transfers")}{failures>0 && <span className="queue-failures"> · {t(`${failures} failed`)}</span>}</span></button>
     {active>0 && progress.total>0 && <div className={`queue-progress ${progress.running ? 'is-running':''}`}>
-      {showSport && <TransferSport mode={animation} />}
       <div className="queue-progress-heading"><strong>{progress.settled===progress.total ? t('Transfer batch finished'):paused && !progress.running ? t('Queue paused'):t('Transferring files …')}</strong><span>{percent}% · {progress.settled.toLocaleString(getLanguage())} / {progress.total.toLocaleString(getLanguage())} {t('entries processed')}</span></div>
       <progress max={progress.total} value={progress.settled} aria-label={t('Transfer progress by entries')} />
       <div className="queue-progress-details"><span>{progress.completed} {t('successful')} · {dataSize(progress.bytes)} · {dataSize(progress.rate)}/s</span><span>{progress.skipped>0 && <>{progress.skipped} {t('skipped')} · </>}{progress.cancelled>0 && <>{progress.cancelled} {t('cancelled')} · </>}{progress.failed>0 && <span className="queue-failures">{progress.failed} {t('failed')}</span>}</span></div>
@@ -205,7 +203,7 @@ function TransferList({animation,summary,jobs,paused,send,watching,localMode,ope
         {retryIds.length>0 && <button className="queue-retry" disabled={watching} title={watching ? t("Stop automatic uploads before retrying."):t("Retry failed, interrupted or cancelled transfers.")} onClick={() => action('retry',retryIds)}><Icon name="refresh" /> {t(`${retryIds.length} retryable transfers`)}</button>}
         {settled>0 && <HistoryActions successful={successful} send={send} />}
       </div>
-      <div className="queue-scroll" tabIndex={0} role="region" aria-label={t("Transfer history")}>
+      {(jobs.length>0 || !settled) && <div className="queue-scroll" tabIndex={0} role="region" aria-label={t("Transfer history")}>
         {!jobs.length ? <p className="queue-empty">{localMode ? t('No copies yet. Select files and copy them to the opposite folder.'):t("No transfers yet. Select files, then upload or download them.")}</p>:<table aria-label={t("Transfer queue")} className="transfer-table"><colgroup><col className="transfer-path-column" /><col className="transfer-direction-column" /><col className="transfer-status-column" /><col className="transfer-bytes-column" /></colgroup><thead><tr><th scope="col">{t("File / destination")}</th><th scope="col">{t("Direction")}</th><th scope="col">{t('Status')}</th><th scope="col" className="numeric">Bytes / Rate</th></tr></thead><tbody>
           {jobs.slice(-200).reverse().map(job => {
             const target=job.finalTarget ?? job.target;
@@ -224,8 +222,8 @@ function TransferList({animation,summary,jobs,paused,send,watching,localMode,ope
             </tr>;
           })}
         </tbody></table>}
-      </div>
-      <div className="queue-footer"><span>{t("Newest first · For this profile across all sessions.")}</span>{total>200 && <span>{t("Showing the last 200 jobs.")}</span>}</div>
+      </div>}
+      {jobs.length>0 && <div className="queue-footer"><span>{t("Newest first · For this profile across all sessions.")}</span>{total>200 && <span>{t("Showing the last 200 jobs.")}</span>}</div>}
     </div>}
   </section>;
 }

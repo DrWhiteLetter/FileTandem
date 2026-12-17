@@ -54,3 +54,23 @@ test('closing the panel cancels result expiry without interrupting preparation',
   assert.equal(snapshots.length,published);
   assert.deepEqual(tracker.snapshot(),[]);
 });
+
+test('confirmations clear per submission, including jobs finished before submission returns',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const jobs=new Map([['a',{state:'running'}],['b',{state:'queued'}],['c',{state:'completed'}]]);
+  const snapshots=[];
+  const tracker=trackTransferSubmissions(value=>snapshots.push(value),()=>true,id=>jobs.get(id));
+  await tracker.run('first','profile',['Folder'],async()=>({ids:['a','c']}));
+  await tracker.run('second','profile',['Other'],async()=>({ids:['b']}));
+  await tracker.run('fast','profile',['Fast'],async()=>({ids:['c']}));
+  assert.deepEqual(snapshots.at(-1).map(entry=>entry.id),['first','second']);
+  jobs.get('a').state='completed';
+  tracker.refresh();
+  assert.deepEqual(snapshots.at(-1).map(entry=>entry.id),['second']);
+  jobs.get('b').state='skipped';
+  tracker.refresh();
+  assert.deepEqual(snapshots.at(-1),[]);
+  const count=snapshots.length;
+  t.mock.timers.tick(5000);
+  assert.equal(snapshots.length,count);
+});

@@ -9,8 +9,13 @@ export function transferView(allJobs) {
     if(['failed','interrupted'].includes(job.state)) failures++;
     if(retryIds.length<1000 && ['failed','cancelled','interrupted'].includes(job.state)) retryIds.push(job.id);
   }
+  // Filter before limiting rows so completed jobs cannot push pending work out of view.
+  const visible=jobs.filter(job=>{
+    if (job.state==='skipped') return false;
+    return job.state!=='completed' || (job.attempt && !job.partialCleaned && !job.committed);
+  });
   const fields=['batchId','verification','id','source','target','finalTarget','direction','protocol','state','bytes','rate','error','reason','partialCleaned','committed'];
-  return {queue:jobs.slice(-200).map(job=>({...Object.fromEntries(fields.filter(key=>job[key]!==undefined).map(key=>[key,job[key]])),attempt:!!job.attempt})),queueSummary:{total:jobs.length,active,failures,successful,settled,retryIds,progress:transferProgress(active ? allJobs:jobs.length ? allJobs.filter(job=>job.batchId===jobs.at(-1).batchId):[])}};
+  return {queue:visible.slice(-200).map(job=>({...Object.fromEntries(fields.filter(key=>job[key]!==undefined).map(key=>[key,job[key]])),attempt:!!job.attempt})),queueSummary:{total:visible.length,active,failures,successful,settled,retryIds,progress:transferProgress(active ? allJobs:jobs.length ? allJobs.filter(job=>job.batchId===jobs.at(-1).batchId):[])}};
 }
 
 /** Active batches, or the latest batch after completion; never dilute with old history. */
