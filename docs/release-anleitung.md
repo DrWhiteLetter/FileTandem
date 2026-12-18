@@ -2,7 +2,7 @@
 
 Ab 0.0.21: [Ausschlussregeln und Löschsicherungen](ausschlussregeln-und-sicherungen.md) beachten. Remote-Löschungen werden standardmäßig als `.bak` aufbewahrt; Aussagen über endgültige Löschungen gelten nur bei deaktivierter Sicherungsoption.
 
-Stand: 17.12.2026, stabile Version **1.0.16**. Der [Release-Nachweis](nachweise/Release-1.0.16.md) dokumentiert die Paketprüfung. Die Extension-ID lautet `RootShellForge.filetandem`. Siehe [Identitätswechsel](identitaetswechsel-filetandem.md).
+Stand: 18.12.2026, stabile Version **1.0.18**. Der [Release-Nachweis](nachweise/Release-1.0.18.md) dokumentiert die Paketprüfung. Die Extension-ID lautet `RootShellForge.filetandem`. Siehe [Identitätswechsel](identitaetswechsel-filetandem.md).
 
 ## Installation und erster Transfer
 
@@ -18,11 +18,11 @@ Passwort, Schlüssel mit optionaler Passphrase, expliziter SSH-Agent und Keyboar
 
 FileTandem migriert alte `xscp`-Einstellungen automatisch nach `filetandem`; bereits gesetzte neue Werte bleiben erhalten. Für Commander-Tasten in den VS-Code-Einstellungen nach `@id:filetandem.commanderKeys` suchen. Alte Befehl-IDs bleiben für eigene Tastenkürzel kompatibel. Die neue Extension-ID übernimmt keinen Speicher der bisherigen Identität; nach dem Update offene Remote-Editoren erneut aus dem Dateimanager öffnen.
 
-Die stabile VSIX mit `npm run package` bauen. Sie liegt unter `out/FileTandem-1.0.16.vsix`. Der Download steht im [GitHub Release 1.0.16](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.16) zur Verfügung.
+Die stabile VSIX mit `npm run package` bauen. Sie liegt unter `out/FileTandem-1.0.18.vsix`. Der Download steht im [GitHub Release 1.0.18](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.18) zur Verfügung.
 
 ## Installation prüfen und aktualisieren
 
-Nach der Installation in der Erweiterungsansicht den Titel **FileTandem – SFTP/SCP File Manager** und Version **1.0.16** als stabile Ausgabe prüfen. Den Dateimanager öffnen und eine eigene kleine Testdatei in einen dafür angelegten Serverordner hochladen, wieder unter anderem lokalen Namen herunterladen und den Inhalt vergleichen. Erst danach mit wichtigen Dateien arbeiten. Die Queue muss den Auftrag als erfolgreich anzeigen; bei einem Fehler zunächst die Diagnose unten verwenden.
+Nach der Installation in der Erweiterungsansicht den Titel **FileTandem – SFTP/SCP File Manager** und Version **1.0.18** als stabile Ausgabe prüfen. Den Dateimanager öffnen und eine eigene kleine Testdatei in einen dafür angelegten Serverordner hochladen, wieder unter anderem lokalen Namen herunterladen und den Inhalt vergleichen. Erst danach mit wichtigen Dateien arbeiten. Die Queue muss den Auftrag als erfolgreich anzeigen; bei einem Fehler zunächst die Diagnose unten verwenden.
 
 Für ein Update laufende Transfers abschließen oder bewusst abbrechen, die neue VSIX über **Aus VSIX installieren…** installieren und den angebotenen Reload ausführen. Version und Testtransfer erneut prüfen. Ein Reload nimmt unterbrochene Aufträge nicht automatisch wieder auf. Eine ältere geprüfte VSIX aufbewahren; ein Downgrade ist keine Zusage der Kompatibilität zukünftiger Profil-/Journalformate.
 
@@ -89,7 +89,7 @@ Für eine Vorabversion `npm run test:release -- --pre-release` verwenden. Der M6
 
 ## Änderungen warten und Fehler melden
 
-Vor Änderungen `npm ci` mit dem eingecheckten Lockfile verwenden. Bei Bibliotheksupdates Versionen und Lockfile gemeinsam ändern, `npm audit`, `npm run quality` sowie die betroffenen realen Protokoll-/Editorprüfungen ausführen und `THIRD_PARTY_NOTICES.md` mit den tatsächlich gebündelten Lizenzen abgleichen. Vor einem neuen Kandidaten die komplette M6-Regression ausführen, `CHANGELOG.md` und Versionsnummer in Manifest/Lockfile aktualisieren und mit `npm run package` neu paketieren. Die SHA-256-Datei neben der VSIX muss zum ausgelieferten Paket passen; nach jeder mitpaketierten Dokumentationsänderung neu bauen.
+Vor Änderungen `npm ci` mit dem eingecheckten Lockfile verwenden. Bei Bibliotheksupdates Versionen und Lockfile gemeinsam ändern, `npm audit`, `npm run quality` sowie die betroffenen realen Protokoll-/Editorprüfungen ausführen und `THIRD_PARTY_NOTICES.md` mit den tatsächlich gebündelten Lizenzen abgleichen. Vor einem neuen Kandidaten die komplette M6-Regression ausführen, `CHANGELOG.md` (Englisch, Marketplace) und `CHANGELOG.de.md` (Deutsch) sowie die Versionsnummer in Manifest/Lockfile aktualisieren und mit `npm run package` neu paketieren. Die SHA-256-Datei neben der VSIX muss zum ausgelieferten Paket passen; nach jeder mitpaketierten Dokumentationsänderung neu bauen.
 
 Fehler über [GitHub Issues](https://github.com/DrWhiteLetter/FileTandem/issues) mit den oben genannten anonymisierten Angaben melden. Vertrauliche Sicherheitsmeldungen: [SECURITY.md](../SECURITY.md). Die Publisher-ID für neu gebaute Pakete lautet `RootShellForge`, die Extension-ID `RootShellForge.filetandem`. Beim Wechsel von bisherigen Erweiterungsidentitäten werden Profile und gespeicherte Zugangsdaten nicht automatisch übernommen; siehe [Identitätswechsel](identitaetswechsel-filetandem.md). `private: true` im npm-Manifest verhindert versehentliche npm-Veröffentlichungen und betrifft nicht die Sichtbarkeit des GitHub-Repositorys.
 

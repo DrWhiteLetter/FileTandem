@@ -6,13 +6,13 @@
 
 [English](README.md) · **Deutsche Anleitung**
 
-**Stabil 1.0.16** · SFTP- und SCP-Dateimanager für VS Code Desktop · MIT-Lizenz
+**Stabil 1.0.18** · SFTP- und SCP-Dateimanager für VS Code Desktop · MIT-Lizenz
 
 Lokale Dateien und Serverdateien nebeneinander – direkt in Visual Studio Code. Mit FileTandem verwaltest du Dateien über **SFTP und SCP**, überträgst ganze Ordner und bearbeitest Remote-Dateien im Editor.
 
-**[Im Marketplace installieren](https://marketplace.visualstudio.com/items?itemName=RootShellForge.filetandem)** · [Änderungen](CHANGELOG.md) · [Fehler melden](https://github.com/DrWhiteLetter/FileTandem/issues)
+**[Im Marketplace installieren](https://marketplace.visualstudio.com/items?itemName=RootShellForge.filetandem)** · [Änderungen](CHANGELOG.de.md) · [Fehler melden](https://github.com/DrWhiteLetter/FileTandem/issues)
 
-**[FileTandem 1.0.16 herunterladen](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.16)**
+**[FileTandem 1.0.16 herunterladen](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.18)**
 
 - Bei einzelnen Dateien zeigt der Konfliktdialog nur Aktionen für diese Datei.
 - FileTandem bindet gespeicherte Passwörter und Passphrasen an das Verbindungsziel und den Benutzer. Bitte gib bisher gespeicherte Zugangsdaten beim nächsten Verbinden erneut ein und speichere sie bei Bedarf wieder.
@@ -32,7 +32,7 @@ Lokale Dateien und Serverdateien nebeneinander – direkt in Visual Studio Code.
 
 *Historische Aufnahme: 27 Sekunden, ohne Ton; Ausschnitte aus Version 1.0.1 (Transferleiste vor der Überarbeitung in 1.0.4), deutsche Oberfläche. [Ablauf als Text](docs/first-transfer-feedback.md).*
 
-Die stabile Version lässt sich über den Marketplace aktualisieren oder als VSIX installieren. [Release-Nachweis](docs/nachweise/Release-1.0.16.md).
+Die stabile Version lässt sich über den Marketplace aktualisieren oder als VSIX installieren. [Release-Nachweis](docs/nachweise/Release-1.0.18.md).
 
 ## Was kann FileTandem?
 

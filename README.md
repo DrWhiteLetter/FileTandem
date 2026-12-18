@@ -10,9 +10,9 @@ Transfer folders over SFTP/SCP, compare changes and edit remote files without le
 
 **[Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=RootShellForge.filetandem)** · [Deutsche Anleitung](README.de.md) · [Changes](CHANGELOG.md) · [Report an issue](https://github.com/DrWhiteLetter/FileTandem/issues)
 
-Free and open source · MIT licence · English and German interface · Stable 1.0.16
+Free and open source · MIT licence · English and German interface · Stable 1.0.18
 
-**[Download FileTandem 1.0.16](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.16)**
+**[Download FileTandem 1.0.18](https://github.com/DrWhiteLetter/FileTandem/releases/tag/v1.0.18)**
 
 - For a single file, the conflict dialog offers actions for that file only.
 - FileTandem now ties saved passwords and passphrases to the connection target and user. Please re-enter previously saved credentials on your next connection and save them again if needed.
@@ -32,7 +32,7 @@ Free and open source · MIT licence · English and German interface · Stable 1.
 
 *Historical 27-second silent montage from the real FileTandem 1.0.1 recording (transfer toolbar predates 1.0.4) on an isolated test server. German interface; cuts between connection, upload and editor scenes. [Text walkthrough](docs/first-transfer-feedback.md).*
 
-Install or update the stable version through the Marketplace, or use **Extensions → … → Install from VSIX…**. [Release verification (German)](docs/nachweise/Release-1.0.16.md).
+Install or update the stable version through the Marketplace, or use **Extensions → … → Install from VSIX…**. [Release verification (German)](docs/nachweise/Release-1.0.18.md).
 
 ## Why FileTandem?
 
